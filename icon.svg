@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9d4d6"/>
+      <stop offset="0.55" stop-color="#8fa3a3"/>
+      <stop offset="0.56" stop-color="#5d6b55"/>
+      <stop offset="1" stop-color="#2f3a2c"/>
+    </linearGradient>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect x="100" y="100" width="824" height="824" fill="#6b6b6b"/>
+    <!-- tiles filling the border -->
+    <g opacity="0.95">
+      <rect x="130" y="130" width="120" height="70" fill="#9aa7a5"/>
+      <rect x="262" y="130" width="70" height="70" fill="#4f5b48"/>
+      <rect x="344" y="130" width="170" height="70" fill="#c3ccc9"/>
+      <rect x="526" y="130" width="90" height="70" fill="#7f8f86"/>
+      <rect x="628" y="130" width="140" height="70" fill="#3d4838" opacity="0.6"/>
+      <rect x="780" y="130" width="114" height="70" fill="#a9b6b3"/>
+      <rect x="130" y="212" width="70" height="130" fill="#56634f"/>
+      <rect x="130" y="354" width="70" height="90" fill="#b8c3c1" opacity="0.6"/>
+      <rect x="130" y="456" width="70" height="170" fill="#7d8c80"/>
+      <rect x="130" y="638" width="70" height="110" fill="#2f3a2c"/>
+      <rect x="824" y="212" width="70" height="100" fill="#c9d4d6"/>
+      <rect x="824" y="324" width="70" height="160" fill="#687a70" opacity="0.6"/>
+      <rect x="824" y="496" width="70" height="120" fill="#43513f"/>
+      <rect x="824" y="628" width="70" height="120" fill="#95a39c"/>
+      <rect x="130" y="760" width="150" height="134" fill="#3b4636"/>
+      <rect x="292" y="824" width="110" height="70" fill="#a3b0ad"/>
+      <rect x="414" y="824" width="80" height="70" fill="#5f6d57" opacity="0.6"/>
+      <rect x="506" y="824" width="160" height="70" fill="#8b9b93"/>
+      <rect x="678" y="824" width="216" height="70" fill="#4b5745"/>
+    </g>
+    <!-- the photo -->
+    <rect x="212" y="212" width="600" height="600" fill="url(#sky)"/>
+    <path d="M212 560 L330 470 L410 520 L520 410 L640 500 L720 460 L812 530 L812 812 L212 812 Z" fill="#3e4a39"/>
+    <path d="M212 660 L360 600 L500 650 L650 590 L812 640 L812 812 L212 812 Z" fill="#26301f"/>
+  </g>
+</svg>
