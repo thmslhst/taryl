@@ -1,0 +1,68 @@
+# Taryl
+
+Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
+The photo sits in a frame, and each MIDI note places a tile, sampled from the photo, in the
+border around it: lower notes make longer tiles, louder notes brighter ones, so the frame fills
+in with the music. The result is recorded straight from the page and saved as an MP4 (or WebM, depending
+on what Chrome can record).
+
+It runs locally on a Mac: a small Python helper serves the page and keeps your files in an
+`imported/` folder, and the page opens in its own Chrome window.
+
+## Requirements
+
+- macOS
+- Python 3 (e.g. `brew install python`)
+- Google Chrome (used for the app window and to render the app icon; without it the page opens
+  in your default browser)
+
+## Build and run
+
+```bash
+./build-app.sh
+```
+
+This builds `Taryl.app` in this folder. Double-click it to open Taryl. Re-run the script after
+editing `index.html`, `server.py` or `icon.svg`.
+
+The files you import are copied into `imported/` next to `Taryl.app`. If you move the app
+elsewhere, it falls back to the `imported/` folder of the project it was built from.
+
+## Using it
+
+1. **Sources**: pick an image, an audio file and a MIDI file. Drop files anywhere on the page, or
+   use *Browse imported files → Import from computer…*, to copy them into `imported/`.
+2. **Frame**: margin and background color around the photo.
+3. **Timing**: where the clip starts in the audio, how long it lasts, and an offset to line the
+   MIDI up with the audio.
+4. **Tiles**: fill order, density, orientation, sampling, gap, flash and velocity → opacity.
+   Change the seed for a different random layout.
+5. **Overlays**: source lines and a notes strip at the top or bottom.
+6. Press **Play** to preview, then **Export reel** to record and download the video.
+
+Your settings are saved in the browser. *Reset to defaults* restores them.
+
+If you get a WebM file, convert it to MP4 before posting, for example:
+
+```bash
+ffmpeg -i reel.webm -c:v libx264 -c:a aac reel.mp4
+```
+
+## Development
+
+Run the helper directly and open http://127.0.0.1:8765/:
+
+```bash
+python3 server.py --port 8765 --page index.html --imported imported --idle 0
+```
+
+`--idle 0` keeps it running; by default the helper quits after 5 minutes without requests.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The whole app: UI, rendering and export |
+| `server.py` | Local helper: serves the page, lists and stores imported files, makes thumbnails |
+| `build-app.sh` | Builds `Taryl.app` (launcher, icon, bundled page and helper) |
+| `icon.svg` | App icon source |
