@@ -6,6 +6,8 @@ border around it: lower notes make longer tiles, louder notes brighter ones, so 
 in with the music. The result is recorded straight from the page and saved as an MP4 (or WebM, depending
 on what Chrome can record).
 
+![Taryl: settings on the left, the reel preview with tiles filling the border above and below the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
+
 It runs locally on a Mac: a small Python helper serves the page and keeps your files in an
 `imported/` folder, and the page opens in its own Chrome window.
 
