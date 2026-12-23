@@ -3,7 +3,8 @@
 Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
 With the *Tiles* look, the photo sits in a frame and each MIDI note places a tile, sampled from the
 photo, in the border around it: lower notes make longer tiles, louder notes brighter ones, so the frame
-fills in with the music. With the *Ripple* look, each note sends a wave through the photo. The result is exported frame by frame as an MP4.
+fills in with the music. With the *Ripple* look, each note sends a wave through the photo. With the *Specimen* look, Taryl finds
+a shape that stands out in the photo, outlines it, and each note sends out a warped copy of it. The result is exported frame by frame as an MP4.
 
 ![Taryl: settings on the left, the reel preview with tiles filling the border above and below the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
 
@@ -42,6 +43,12 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
      flash and velocity → opacity. Source lines show where each tile comes from.
    - **Ripple**: each note sends a wave through the photo, from a point set by its pitch. Height, length,
      speed and lifetime of the waves, shine, and what surrounds the photo. Needs WebGPU, which Chrome has.
+
+   - **Specimen**: finds the shapes that stand out in the photo (a stone, a patch of moss, a hole) and starts
+     with the clearest one. Click another in the preview to use it, or go through them with *Shape*; click
+     again where several overlap. Each note sends out a copy, along a vine steered by the melody, around the
+     shape, in a spiral, on a grid or scattered. Copies stretch on their way and keep warping: flow, twist, melt
+     or bloom. Outline, contour rings, warp mesh, links and labels can each be faded out. Needs WebGPU.
 
    Change the seed for a different random layout.
 5. **Overlays**: a notes strip at the top or bottom.

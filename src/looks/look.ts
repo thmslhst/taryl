@@ -7,11 +7,13 @@ import type { Stage } from '../core/stage.ts';
 // `plan` decides what happens (plain data, no drawing) and a renderer draws that plan.
 // Looks never touch the page, the audio player or the saved settings.
 
-export interface PlanInput {
+export interface PlanInput<Study = unknown> {
   /** every note of the song, sorted, in song seconds (MIDI offset already applied) */
   notes: Note[];
   clip: Clip;
   stage: Stage;
+  /** what the look's `study` returned for this photo */
+  study: Study;
 }
 
 export interface RenderEnv {
@@ -31,17 +33,21 @@ export interface Renderer<S extends ParamSpecs, Plan> {
   dispose(): void;
 }
 
-export interface Look<S extends ParamSpecs, Plan> {
+export interface Look<S extends ParamSpecs, Plan, Study = unknown> {
   id: string;
   name: string;
   /** the settings panel is built from this */
   params: S;
+  /** Looks at the photo itself, before the first plan. Asked for at every load: keep the result per photo. */
+  study?(photo: ImageBitmap): Promise<Study>;
   /** Same input and settings, same plan: anything random must come from a seed setting. */
-  plan(input: PlanInput, params: Values<S>): Plan;
+  plan(input: PlanInput<Study>, params: Values<S>): Plan;
+  /** The settings to change when the picture is clicked at a point, in reel pixels; null for none. */
+  pick?(input: PlanInput<Study>, params: Values<S>, point: { x: number; y: number }): Partial<Values<S>> | null;
   /** One line about the plan at `t`, shown under the preview. */
   describe?(plan: Plan, t: number): string;
   createRenderer(env: RenderEnv): Promise<Renderer<S, Plan>>;
 }
 
 /** Any look, for code that handles them all the same way. */
-export type AnyLook = Look<any, any>;
+export type AnyLook = Look<any, any, any>;

@@ -2,7 +2,7 @@ import { clipOf, timingParams } from '../core/clip.ts';
 import { clamp } from '../core/math.ts';
 import { parseMidi, type Note } from '../core/midi.ts';
 import type { ParamSpec } from '../core/params.ts';
-import { frameParams } from '../core/stage.ts';
+import { frameParams, REEL } from '../core/stage.ts';
 import { exportMp4 } from '../export/mp4.ts';
 import { looks } from '../looks/index.ts';
 import type { AnyLook } from '../looks/look.ts';
@@ -20,7 +20,7 @@ const IG_MAX = 180; // Instagram reel max length (s)
 
 const settings = loadSettings();
 const player = createPlayer();
-const reel = new Reel($<HTMLCanvasElement>('view'));
+const view = $<HTMLCanvasElement>('view'), reel = new Reel(view);
 const playButton = $<HTMLButtonElement>('play'), exportButton = $<HTMLButtonElement>('export'), seekBar = $<HTMLInputElement>('seek');
 
 let photo: ImageBitmap | null = null;
@@ -131,7 +131,16 @@ function showLookControls() {
   const look = lookOf(settings);
   lookPicker.value = look.id;
   buildControls($('lookParams'), look.id, look.params, settings.looks[look.id], onSetting);
+  view.style.cursor = look.pick ? 'crosshair' : '';
 }
+view.onclick = e => {
+  const box = view.getBoundingClientRect();
+  const change = reel.pick({ x: (e.clientX - box.x) / box.width * REEL.width, y: (e.clientY - box.y) / box.height * REEL.height });
+  if (!change) return;
+  Object.assign(settings.looks[settings.look], change);
+  showLookControls();
+  refresh();
+};
 showLookControls();
 $('resetSettings').onclick = () => { resetSettings(); location.reload(); };
 

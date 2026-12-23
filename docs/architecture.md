@@ -37,6 +37,8 @@ src/
   looks/
     tiles/   params.ts · plan.ts · canvas2d.ts
     ripple/  params.ts · plan.ts · webgpu.ts · ripple.wgsl
+    specimen/  the same, plus recognize.ts (finds the shapes) · study.ts, worker.ts (run it) · marks.ts (gizmos)
+    webgpu.ts  what the WebGPU looks share
     index.ts the list of looks
   overlays/  notes strip (works over any look)
   render/    compositor, WebGPU device and shared helpers
@@ -57,15 +59,17 @@ The two concerns are separate halves of a look:
 - **A renderer** puts that plan on a canvas, with Canvas 2D, WebGPU or anything else.
 
 ```ts
-interface Look<Params, Plan> {
+interface Look<Params, Plan, Study> {
   id: string; name: string;
   params: ParamSpecs<Params>;                      // the panel is generated from this
+  study?(photo: ImageBitmap): Promise<Study>;      // what the plan needs to know about the photo
   plan(input: PlanInput, params: Params): Plan;    // same input + seed = same plan
+  pick?(input: PlanInput, params: Params, point): Partial<Params> | null;   // a click on the picture
   describe?(plan: Plan, t: number): string;        // the line under the preview
   createRenderer(env: RenderEnv): Promise<Renderer<Params, Plan>>;
 }
 
-interface PlanInput { notes: Note[]; clip: Clip; stage: Stage }   // notes of the whole song
+interface PlanInput { notes: Note[]; clip: Clip; stage: Stage; study: Study }   // notes of the whole song
 interface Stage     { width; height; photo: Rect; background: string; free: Border[]; reserved: Rect | null }
 interface RenderEnv { photo: ImageBitmap; gpu(): Promise<GPUDevice> }
 
@@ -127,6 +131,25 @@ than at 16 Mbps; tiles stay around 11 Mbps (about 60 MB).
 `src/render/gpu.ts` keeps one device for all looks; a look asks for it with `gpu()`. If the device is lost,
 the preview prepares the look again and a running export stops with an error instead of producing black
 frames. If the browser has no WebGPU, the page says so and falls back to tiles.
+
+### Shape recognition
+
+The specimen look has to know the photo before it can plan, which is what `study` is for. It runs once per
+photo, in a worker, and takes about 0.7 s. `recognize.ts` cuts the photo into small patches of even color,
+merges the most similar neighbors step by step, scores every region made on the way (clear edge, even inside,
+compact, unusual color) and redraws the edges of the best ones at a finer scale.
+
+There is no trained model: nothing to download, and the same photo always gives the same shapes. It finds what
+differs from its surroundings in color, light or texture, not what a thing *is*: one stone among similar stones,
+or a strip of bark on bark, can be missed. A segmentation model (e.g. SAM) could replace it behind `study`
+without touching the rest.
+
+The copies are sheets of 32 × 32 cells bent in the vertex shader. Their outline comes from a distance map in the
+fragment shader, so it follows the warp. The movement of a copy's center is written twice, in `specimen.wgsl` and
+in `marks.ts`, because links and labels are placed on the CPU: change both together.
+
+Everything is a function of `t`, so seeking gives the same pixels as playing. On the six photos in `imported/`,
+a frame takes about 4 ms with the default settings and 13 ms with the heaviest ones.
 
 ### Tools
 
