@@ -1,0 +1,164 @@
+# Taryl: architecture plan
+
+Status: proposed, nothing built yet.
+
+## Decision
+
+**Restructure Taryl in place; don't start a second project.** Everything around the picture stays
+the same for any future experiment: importing, the MIDI parser, the clip timeline, audio, export,
+the Mac app. A second project would copy all of that, and each fix would then have to be made twice.
+
+What changes per experiment is the picture. That becomes a **look**: one folder with its own
+settings, logic and renderer. Today's tiles become the first look. The current version stays
+available as a git tag (`v1`).
+
+A separate project would only make sense if you wanted today's Taryl to keep evolving on its own as
+a different tool.
+
+## What is in the way today
+
+`index.html` works well, but four things in it block a second visual or a second renderer:
+
+| Today | Why it blocks |
+| --- | --- |
+| Sliders are the state: layout and drawing read them directly, e.g. `$('velOp').value` in `noteAlpha` (`index.html:429`) | Nothing can be drawn without this exact page |
+| `render(t)` (`index.html:489`) draws the reel and also updates the time, seek bar, waveform and status | The reel can't be drawn on its own, e.g. for export |
+| Each setting is declared in up to four places: HTML, `labels()`, `SAVED` and the listener lists (`index.html:695`–`746`) | Every new look means editing all of them |
+| Export records the screen in real time (`index.html:658`) | A heavy shader that drops frames in preview drops them in the video too |
+
+One part is already right: `place()` (`index.html:328`) turns notes into a plain list of tiles, and
+drawing happens later from that list. The plan makes that split the rule.
+
+## Structure
+
+```
+src/
+  core/      score (MIDI → notes), clip range, seeded random, stage geometry   no page, no canvas
+  looks/
+    tiles/   params.ts · plan.ts · canvas2d.ts
+    <next>/  params.ts · plan.ts · webgpu.ts
+    index.ts the list of looks
+  overlays/  notes strip (works over any look)
+  render/    compositor, WebGPU device and shared helpers
+  export/    frame-by-frame MP4
+  app/       sources, timeline, transport, settings panel, saved settings
+server.py, build-app.sh, icon.svg
+```
+
+Imports go one way: `app → export → render → looks → core`. A look never touches the page, the
+audio player or saved settings. Adding one means adding a folder and one line in `looks/index.ts`.
+
+### The look contract
+
+The two concerns are separate halves of a look:
+
+- **`plan`** is the visual idea: which note does what, where and when. It is plain data in, plain
+  data out, with no drawing.
+- **A renderer** puts that plan on a canvas, with Canvas 2D, WebGPU or anything else.
+
+```ts
+interface Look<Params, Plan> {
+  id: string; name: string;
+  params: ParamSpecs<Params>;                      // the panel is generated from this
+  plan(input: PlanInput, params: Params): Plan;    // same input + seed = same plan
+  createRenderer(env: RenderEnv): Promise<Renderer<Params, Plan>>;
+}
+
+interface PlanInput { notes: Note[]; clip: { start: number; end: number }; stage: Stage }
+interface Stage     { width: number; height: number; photo: Rect; background: string; free: Rect[] }
+interface RenderEnv { photo: ImageBitmap; stage: Stage; gpu(): Promise<GPUDevice> }
+
+interface Renderer<Params, Plan> {
+  canvas: OffscreenCanvas;                         // 1080 × 1920
+  reset(plan: Plan, params: Params): void;         // back to the first frame of the clip
+  frame(t: number, params: Params): void;          // t in song seconds, never goes backwards
+  dispose(): void;
+}
+```
+
+Choices behind it:
+
+- **Each look has its own plan type.** A shared scene format would have to describe both tiles and
+  a fluid simulation, and would get in the way of every experiment.
+- **Every renderer outputs a canvas.** The compositor stacks look + overlays with `drawImage`, so
+  2D and WebGPU mix freely, and preview and export share the same path.
+- **`t` only moves forward; going back means `reset`.** Tiles already work this way
+  (`resetAcc`), and feedback or particle looks need it. Simulations advance in fixed steps, so the
+  result doesn't depend on the preview's frame rate.
+- **Renderers get the original photo, not the scaled one.** Today tiles sample the photo after it has
+  been scaled to at most 1080 px wide, while your imported photos are 4032 × 3024. New looks can zoom in with
+  real detail. Tiles keep the scaled version so your reels don't change.
+- **`stage.free` is the border left after the notes strip.** The strip reserves its space in the
+  stage, so looks don't need to know about it.
+- **Source lines belong to the tiles look**, because they draw tile data. Only the notes strip is a
+  general overlay.
+
+### Settings
+
+Shared settings (frame, timing, notes strip) are saved once; each look keeps its own. A param is
+declared once and gives the control, label, default and saved value:
+
+```ts
+flash: range('Flash', { min: 0, max: 1, step: 0.05, default: 0.6, live: true })
+```
+
+`live: true` means a change only redraws; other changes rebuild the plan. Existing
+`taryl:settings:v1` values are migrated, so your current setup carries over.
+
+### Export
+
+Export stops recording the screen. It draws frame 0, 1, 2… at exactly 30 fps, encodes each one,
+then adds the audio clip and writes the MP4. A slow look takes longer to export but never drops a
+frame.
+
+Tested on this Mac (M2, headless Chrome 159): a WebGPU shader composited through a 2D canvas and encoded as
+1080 × 1920 H.264 ran at **about 140 fps**, with all 300 frames present and in order. At that speed the
+picture for a 45 s reel takes roughly 10 s instead of 45 s. Audio and MP4 writing were not part of that test, but
+Chrome reports support for encoding AAC.
+
+### Tools
+
+- **TypeScript + Vite**, no UI framework. You already use Vite in `phaun-studio` and `scalato`.
+- **mediabunny** (MPL-2.0) to write the MP4. It is the only runtime dependency.
+- **Plain WebGPU and WGSL** to start. A look that wants three.js can import it in its own folder.
+- Node is needed to build Taryl, not to run it.
+
+`server.py` keeps its API. It gains one thing: serving the built `dist/` folder instead of a single
+page, with the same path checks as `imported/`. In development, Vite forwards `/api`, `/imported`
+and `/thumb` to it, rewriting the `Host` header because the helper rejects unknown hosts.
+`build-app.sh` runs the build, copies `dist/`, and includes it in the build id.
+
+## Steps
+
+Each step leaves a working app and is its own commit.
+
+1. **Tooling.** Tag `v1`. Add Vite and TypeScript, move the page's script across unchanged, and update
+   `server.py` and `build-app.sh`.
+   *Done when* `Taryl.app` builds and behaves as before.
+2. **Split and first look.** Create `core`, `app`, `overlays`, the compositor and `looks/tiles`, with
+   the panel generated from params.
+   *Done when* tiles match `v1`: same tile list across a set of settings and seeds, and same pixels at
+   fixed times. The order of random calls in `place()` must be kept for this.
+3. **Frame-by-frame export.** Replace the screen recording.
+   *Done when* an exported clip has the exact frame count and length, and its audio lines up
+   with the notes. AAC encoding can add a short delay at the start, so this is checked, not assumed.
+4. **WebGPU and a second look.** Add the device setup and one real WebGPU look, plus a look picker.
+   *Done when* it previews and exports, and adding it changed nothing in `core`, `export` or `looks/tiles`.
+   If something there had to change, the contract gets fixed before a third look.
+
+Export comes before WebGPU because heavier looks are what real-time recording handles worst.
+
+## Left out until something needs it
+
+- **Porting tiles to WebGPU.** Canvas 2D already draws them well.
+- **Effects stacked over another look** (e.g. feedback over tiles). Looks already output a canvas that
+  an effect could take as input; add this with the first such effect.
+- **Looks driven by the sound itself** (loudness, frequencies). These must be computed from the decoded audio in
+  advance, because a live analyser doesn't exist during export.
+- **Other formats, plugins, a node editor.**
+
+## Open choice
+
+The second look, in step 4. Suggestion: **ripple**, where each note sends a wave through the photo from
+a point set by its pitch, with strength from its velocity. It uses the same three files, can't be done well
+in Canvas 2D, and is small enough to test the structure rather than the shader.
