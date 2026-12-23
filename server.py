@@ -15,15 +15,19 @@ KINDS = {
     'midi': {'.mid', '.midi'},
 }
 
+# set here because browsers refuse scripts and styles served with the wrong type
+WEB_TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8'}
+
 ap = argparse.ArgumentParser()
 ap.add_argument('--port', type=int, default=47811)
-ap.add_argument('--page', required=True, help='the HTML page to serve at /')
+ap.add_argument('--web', help='folder with the built page, served at / (leave out to serve only the imported folder)')
 ap.add_argument('--imported', required=True, help='folder that holds imported files')
 ap.add_argument('--build-id', default='dev')
 ap.add_argument('--idle', type=int, default=300, help='quit after this many seconds without requests (0: never)')
 args = ap.parse_args()
 
 IMPORTED = os.path.abspath(args.imported)
+WEB = os.path.realpath(args.web) if args.web else None
 THUMBS = os.path.expanduser('~/Library/Caches/Taryl/thumbs')
 os.makedirs(IMPORTED, exist_ok=True)
 os.makedirs(THUMBS, exist_ok=True)
@@ -43,6 +47,15 @@ def imported_path(raw):
     if not name or name.startswith('.') or any(c in name for c in '/\\\0'):
         return None
     return os.path.join(IMPORTED, name)
+
+
+def web_path(raw):
+    """Path of a file of the built page, or None for anything outside its folder."""
+    name = urllib.parse.unquote(raw).lstrip('/') or 'index.html'
+    if not WEB or '\0' in name:
+        return None
+    path = os.path.realpath(os.path.join(WEB, name))
+    return path if path.startswith(WEB + os.sep) and os.path.isfile(path) else None
 
 
 def same_content(path, data):
@@ -124,8 +137,6 @@ class Handler(BaseHTTPRequestHandler):
         if not self.guard():
             return
         path = urllib.parse.urlsplit(self.path).path
-        if path in ('/', '/index.html'):
-            return self.send_file(args.page, 'text/html; charset=utf-8')
         if path == '/api/ping':
             return self.reply(200, f'taryl {args.build_id}')
         if path == '/api/files':
@@ -148,6 +159,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_file(thumbnail(p), 'image/jpeg', cache=True)
                 except Exception:
                     return self.reply(415, 'no thumbnail')
+        p = web_path(path)
+        if p:
+            return self.send_file(p, WEB_TYPES.get(os.path.splitext(p)[1]))
         self.reply(404, 'not found')
 
     def do_PUT(self):

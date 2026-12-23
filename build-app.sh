@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Taryl.app: a double-clickable Mac app. Opening it starts Taryl's helper (server.py) in
-# the background and shows index.html in its own Chrome window. Files you import are kept in the
-# imported/ folder next to this script. Re-run after editing index.html, server.py or icon.svg.
+# the background and shows the page in its own Chrome window. Files you import are kept in the
+# imported/ folder next to this script. Re-run after editing the page, server.py or icon.svg.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -10,13 +10,18 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# --- page: build it first, so a failed build leaves the previous Taryl.app in place ---
+command -v npm >/dev/null || { echo "Building Taryl needs Node.js, for example: brew install node" >&2; exit 1; }
+[ -d node_modules ] || npm ci
+npm run build
+
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp index.html "$APP/Contents/Resources/taryl.html"
+cp -R dist "$APP/Contents/Resources/web"
 cp server.py "$APP/Contents/Resources/server.py"
 mkdir -p imported
 echo "$(pwd)/imported" > "$APP/Contents/Resources/imported-path"
-cat index.html server.py | shasum | cut -c1-12 > "$APP/Contents/Resources/build-id"
+find dist server.py -type f | LC_ALL=C sort | tr '\n' '\0' | xargs -0 cat | shasum | cut -c1-12 > "$APP/Contents/Resources/build-id"
 
 # --- icon: render icon.svg with headless Chrome, then pack an .icns ---
 if [ -x "$CHROME" ] && [ -f icon.svg ]; then
@@ -58,7 +63,7 @@ if [ "$P" != "taryl $BUILD" ]; then
     exit 1
   fi
   mkdir -p "$IMPORTED"
-  nohup "$PY" "$R/server.py" --port "$PORT" --page "$R/taryl.html" --imported "$IMPORTED" --build-id "$BUILD" \
+  nohup "$PY" "$R/server.py" --port "$PORT" --web "$R/web" --imported "$IMPORTED" --build-id "$BUILD" \
     >/dev/null 2>&1 </dev/null &
   disown
   for _ in $(seq 50); do [ "$(ping)" = "taryl $BUILD" ] && break; sleep 0.1; done

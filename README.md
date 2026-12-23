@@ -15,6 +15,7 @@ It runs locally on a Mac: a small Python helper serves the page and keeps your f
 
 - macOS
 - Python 3 (e.g. `brew install python`)
+- Node.js (e.g. `brew install node`), only to build Taryl or work on it, not to run it
 - Google Chrome (used for the app window and to render the app icon; without it the page opens
   in your default browser)
 
@@ -25,7 +26,7 @@ It runs locally on a Mac: a small Python helper serves the page and keeps your f
 ```
 
 This builds `Taryl.app` in this folder. Double-click it to open Taryl. Re-run the script after
-editing `index.html`, `server.py` or `icon.svg`.
+editing the page (`index.html`, `src/`), `server.py` or `icon.svg`.
 
 The files you import are copied into `imported/` next to `Taryl.app`. If you move the app
 elsewhere, it falls back to the `imported/` folder of the project it was built from.
@@ -52,19 +53,20 @@ ffmpeg -i reel.webm -c:v libx264 -c:a aac reel.mp4
 
 ## Development
 
-Run the helper directly and open http://127.0.0.1:8765/:
-
 ```bash
-python3 server.py --port 8765 --page index.html --imported imported --idle 0
+npm install
+npm run dev
 ```
 
-`--idle 0` keeps it running; by default the helper quits after 5 minutes without requests.
+Then open http://127.0.0.1:5173/. This serves the page with live reload and starts the helper
+(`server.py`) on port 8765 for the imported files. `npm run build` checks types and writes the
+page to `dist/`, which is what `build-app.sh` puts in the app.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The whole app: UI, rendering and export |
+| `index.html`, `src/` | The page: UI, rendering and export |
 | `server.py` | Local helper: serves the page, lists and stores imported files, makes thumbnails |
 | `build-app.sh` | Builds `Taryl.app` (launcher, icon, bundled page and helper) |
 | `icon.svg` | App icon source |

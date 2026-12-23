@@ -2,3 +2,5 @@
 Taryl.app/
 imported/
 .claude/settings.local.json
+node_modules/
+dist/
