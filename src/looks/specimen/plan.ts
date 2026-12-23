@@ -56,7 +56,7 @@ export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, param
   const played = notes.filter(n => n.t >= clip.start && n.t <= clip.end);
   const rng = seededRandom(params.seed), pitches = pitchesOf(played);
   const size = stage.width * params.size / 100; // of a copy of average strength
-  const next = createLayout(params, freeArea(stage, size * 0.35), shapes[0], size, rng);
+  const next = createLayout(params, areaOf(stage, size * 0.35), shapes[0], size, rng);
 
   // low notes copy the largest shape
   const bySize = shapes.map((_, i) => i).sort((a, b) => shapes[b].radius - shapes[a].radius);
@@ -101,12 +101,9 @@ function place(shape: Shape, photo: Rect): Placed {
   };
 }
 
-/** The reel without the notes strip, and without `inset` pixels on every side. */
-function freeArea({ width, height, reserved }: Stage, inset: number) {
-  const top = reserved && reserved.y === 0 ? reserved.h : 0, bottom = reserved && reserved.y > 0 ? reserved.y : height;
-  return { x0: inset, y0: top + inset, x1: width - inset, y1: bottom - inset };
-}
-type Area = ReturnType<typeof freeArea>;
+/** The reel without `inset` pixels on every side. */
+const areaOf = ({ width, height }: Stage, inset: number) => ({ x0: inset, y0: inset, x1: width - inset, y1: height - inset });
+type Area = ReturnType<typeof areaOf>;
 
 /** Where the copies go, one after the other. `scale` and `angle` are for a copy at full `turn`. */
 type Layout = (i: number, pitch: number, high: number) => { x: number; y: number; scale: number; angle: number };

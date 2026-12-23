@@ -3,12 +3,13 @@ import type { Note } from '../core/midi.ts';
 import type { Values } from '../core/params.ts';
 import { buildStage, REEL, type Frame, type Stage } from '../core/stage.ts';
 import type { AnyLook, PlanInput, Renderer } from '../looks/look.ts';
-import { createNotesStrip, stripReserve, type Ctx2D, type StripParams } from '../overlays/notes-strip.ts';
 import { gpuDevice } from './gpu.ts';
 
-export interface ReelSettings { frame: Frame; strip: StripParams; look: Values<any> }
+type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-/** The whole picture at any moment: the look, with the overlays on top. Preview and export both use it. */
+export interface ReelSettings { frame: Frame; look: Values<any> }
+
+/** The picture at any moment. Preview and export both use it. */
 export class Reel {
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   stage: Stage | null = null;
@@ -21,7 +22,6 @@ export class Reel {
   #study: unknown;
   #input: PlanInput | null = null;
   #plan: unknown;
-  #strip: ReturnType<typeof createNotesStrip> | null = null;
   #settings: ReelSettings | null = null;
   #lastT = -Infinity;
   #loads = 0;
@@ -50,10 +50,9 @@ export class Reel {
   /** Rebuilds everything from the music and the settings. */
   update(notes: Note[], clip: Clip, settings: ReelSettings) {
     if (!this.#look || !this.#photo) return;
-    this.stage = buildStage(this.#photo, settings.frame, stripReserve(settings.strip));
+    this.stage = buildStage(this.#photo, settings.frame);
     this.#input = { notes, clip, stage: this.stage, study: this.#study };
     this.#plan = this.#look.plan(this.#input, settings.look);
-    this.#strip = createNotesStrip(notes, this.stage);
     this.restart(settings);
   }
 
@@ -74,7 +73,6 @@ export class Reel {
     this.#lastT = t;
     renderer.frame(t, settings.look);
     this.#ctx.drawImage(renderer.canvas, 0, 0);
-    this.#strip!(this.#ctx, t, settings.strip);
   }
 
   dispose() {

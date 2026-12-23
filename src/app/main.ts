@@ -6,7 +6,6 @@ import { frameParams, REEL } from '../core/stage.ts';
 import { exportMp4 } from '../export/mp4.ts';
 import { looks } from '../looks/index.ts';
 import type { AnyLook } from '../looks/look.ts';
-import { stripParams } from '../overlays/notes-strip.ts';
 import { Reel, type ReelSettings } from '../render/reel.ts';
 import { $, el, fmtTime } from './dom.ts';
 import { createLibrary, type Kind } from './library.ts';
@@ -33,12 +32,13 @@ let exporting: AbortController | null = null;
 const clip = () => clipOf(settings.timing, player.duration);
 /** The notes in song seconds, MIDI offset applied. */
 const songNotes = () => midi.map(n => ({ ...n, t: n.t + settings.timing.midiOffset }));
-const reelSettings = (): ReelSettings => ({ frame: settings.frame, strip: settings.strip, look: settings.looks[settings.look] });
+const reelSettings = (): ReelSettings => ({ frame: settings.frame, look: settings.looks[settings.look] });
 
 // ---------- look and photo ----------
 // Preparing a look for a photo takes a moment. Until it's ready the page keeps showing, and
 // setting up, the previous one: `wanted` is what was asked for last.
 let wanted: { look: AnyLook; photo: ImageBitmap | null } = { look: lookOf(settings), photo: null };
+let problem = ''; // why the last one asked for couldn't be prepared
 
 async function show(change: Partial<typeof wanted>): Promise<void> {
   const mine = wanted = { ...wanted, ...change };
@@ -49,13 +49,13 @@ async function show(change: Partial<typeof wanted>): Promise<void> {
     const previous = lookOf(settings);
     wanted = { ...mine, look: previous };
     lookPicker.value = previous.id;
-    if (mine.look !== previous || previous === looks[0]) throw e;
+    if (mine.look !== previous || previous === looks[0]) { problem = e instanceof Error ? e.message : String(e); throw e; }
     // the saved look doesn't work here: use the default one instead
     await show({ look: looks[0] });
     showStatus(`${previous.name}: ${e instanceof Error ? e.message : e}`, { warn: true, hold: 8 });
     return;
   }
-  photo = mine.photo;
+  photo = mine.photo; problem = '';
   if (settings.look !== mine.look.id) { settings.look = mine.look.id; showLookControls(); }
   refresh();
 }
@@ -122,9 +122,9 @@ function showClipInfo() {
 // ---------- settings panel ----------
 buildControls($('frameParams'), 'frame', frameParams, settings.frame, onSetting);
 const timingControls = buildControls($('timingParams'), 'timing', timingParams, settings.timing, onSetting);
-buildControls($('stripParams'), 'strip', stripParams, settings.strip, onSetting);
 const lookPicker = $<HTMLSelectElement>('look');
 lookPicker.append(...looks.map(l => el('option', { value: l.id, textContent: l.name })));
+lookPicker.hidden = looks.length < 2; // nothing to pick
 lookPicker.onchange = () => show({ look: looks.find(l => l.id === lookPicker.value)! })
   .catch(e => showStatus(e.message, { warn: true, hold: 8 }));
 function showLookControls() {
@@ -231,6 +231,7 @@ const library = createLibrary((kind, blob, name) => openers[kind](blob, name));
 
 // ---------- start ----------
 function showMissing() {
+  if (problem) return showStatus(problem, { warn: true });
   const missing = [!photo && 'an image', !song && 'an audio file', !midi.length && 'a MIDI file'].filter(Boolean);
   if (missing.length) showStatus(`Pick ${missing.join(', ')} with Change, or drop files on the page.`, { warn: true });
 }

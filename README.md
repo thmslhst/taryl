@@ -1,12 +1,11 @@
 # Taryl
 
 Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
-With the *Tiles* look, the photo sits in a frame and each MIDI note places a tile, sampled from the
-photo, in the border around it: lower notes make longer tiles, louder notes brighter ones, so the frame
-fills in with the music. With the *Specimen* look, Taryl finds a shape that stands out in the photo,
-outlines it, and each note sends out a warped copy of it. The result is exported frame by frame as an MP4.
+It is made for close-ups of natural things: Taryl finds a shape that stands out in the photo, such as a
+stone or a patch of moss, and outlines it. Each MIDI note then sends out a warped copy of that shape.
+The result is exported frame by frame as an MP4.
 
-![Taryl: settings on the left, the reel preview with tiles filling the border above and below the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
+![Taryl: settings on the left, the reel preview with copies of a dandelion growing out of the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
 
 It runs locally on a Mac: a small Python helper serves the page and keeps your files in an
 `imported/` folder, and the page opens in its own Chrome window.
@@ -38,19 +37,17 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 2. **Frame**: margin and background color around the photo.
 3. **Timing**: where the clip starts in the audio, how long it lasts, and an offset to line the
    MIDI up with the audio.
-4. **Look**: how the music changes the picture. Each look keeps its own settings.
-   - **Tiles**: each note places a tile in the border. Fill order, density, orientation, sampling, gap,
-     flash and velocity → opacity. Source lines show where each tile comes from.
-   - **Specimen**: finds the shapes that stand out in the photo (a stone, a patch of moss, a hole) and starts
-     with the clearest one. Click another in the preview to use it, or go through them with *Shape*; click
-     again where several overlap. Each note sends out a copy, along a vine steered by the melody, around the
-     shape, in a spiral, on a grid or scattered. Copies stretch on their way and keep warping: flow, twist, melt
-     or bloom. Outline, contour rings, warp mesh, links and labels can each be faded out. Needs WebGPU,
-     which Chrome has.
+4. **Look**: how the music changes the picture.
+   - **Shape**: Taryl starts with the clearest shape it found (a stone, a patch of moss, a hole). Click another
+     in the preview to use it, or go through them with *Shape*; click again where several overlap. With more
+     *Shapes used*, low notes copy the largest.
+   - **Copies**: they grow along a vine steered by the melody, go around the shape, or fill a spiral, a grid or
+     a random scatter. They stretch on their way and keep warping: flow, twist, melt or bloom.
+   - **Lines**: outline, contour rings, warp mesh, links and labels can each be faded out.
+   - Change the seed for a different random layout.
 
-   Change the seed for a different random layout.
-5. **Overlays**: a notes strip at the top or bottom.
-6. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,
+   This needs WebGPU, which Chrome has.
+5. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,
    H.264 and AAC). It exports the settings as they were when you clicked.
 
 Your settings are saved in the browser. *Reset to defaults* restores them.
@@ -71,9 +68,8 @@ page to `dist/`, which is what `build-app.sh` puts in the app.
 | File | What it is |
 | --- | --- |
 | `index.html`, `src/app/` | The page: files, settings panel, timeline, playback |
-| `src/looks/` | The visuals, one folder each: settings, plan (what happens) and renderer (how it is drawn) |
-| `src/overlays/` | What can go over any look: the notes strip |
-| `src/render/`, `src/export/` | Puts look and overlays together; makes the MP4 |
+| `src/looks/` | The visuals, one folder each: settings, plan (what happens) and renderer (how it is drawn). For now there is one, *Specimen* |
+| `src/render/`, `src/export/` | Draws the reel with a look; makes the MP4 |
 | `src/core/` | MIDI, clip, frame geometry and settings types, with no drawing |
 | `server.py` | Local helper: serves the page, lists and stores imported files, makes thumbnails |
 | `build-app.sh` | Builds `Taryl.app` (launcher, icon, bundled page and helper) |

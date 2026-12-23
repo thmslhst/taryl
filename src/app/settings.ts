@@ -3,7 +3,6 @@ import { parseValues, type ParamSpecs, type Values } from '../core/params.ts';
 import { frameParams, type Frame } from '../core/stage.ts';
 import { looks } from '../looks/index.ts';
 import type { AnyLook } from '../looks/look.ts';
-import { stripParams, type StripParams } from '../overlays/notes-strip.ts';
 
 // Settings saved in this browser: those shared by every look, then each look's own.
 const STORE = 'taryl:settings:v2', STORE_V1 = 'taryl:settings:v1';
@@ -11,7 +10,6 @@ const STORE = 'taryl:settings:v2', STORE_V1 = 'taryl:settings:v1';
 export interface Settings {
   frame: Frame;
   timing: Timing;
-  strip: StripParams;
   look: string;
   looks: Record<string, Values<ParamSpecs>>;
 }
@@ -22,8 +20,6 @@ const read = (key: string) => { try { return JSON.parse(localStorage.getItem(key
 const fromV1 = (o: Record<string, unknown>) => ({
   frame: { margin: o.margin, background: o.grey },
   timing: { start: o.clipIn, length: o.clipLen, midiOffset: o.offset },
-  strip: { position: o.vizPos, height: o.vizH, background: o.vizBg },
-  looks: { tiles: o },
 });
 
 export function loadSettings(): Settings {
@@ -31,7 +27,6 @@ export function loadSettings(): Settings {
   return {
     frame: parseValues(frameParams, saved.frame),
     timing: parseValues(timingParams, saved.timing),
-    strip: parseValues(stripParams, saved.strip),
     look: looks.find(l => l.id === saved.look)?.id ?? looks[0].id,
     looks: Object.fromEntries(looks.map(l => [l.id, parseValues(l.params as ParamSpecs, saved.looks?.[l.id])])),
   };

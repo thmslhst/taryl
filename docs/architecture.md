@@ -1,6 +1,8 @@
 # Taryl: architecture plan
 
-Status: all four steps are done.
+Status: all four steps are done. The tiles and ripple looks and the notes strip, which some of the steps below
+mention, have been removed since; *Specimen* is the only look left. Tiles and the strip are last in commit
+`3f3835d`, ripple in `90ee895`.
 
 ## Decision
 
@@ -9,7 +11,7 @@ the same for any future experiment: importing, the MIDI parser, the clip timelin
 the Mac app. A second project would copy all of that, and each fix would then have to be made twice.
 
 What changes per experiment is the picture. That becomes a **look**: one folder with its own
-settings, logic and renderer. Today's tiles become the first look. The current version stays
+settings, logic and renderer. Version 1's tiles became the first look. That version stays
 available as a git tag (`v1`).
 
 A separate project would only make sense if you wanted today's Taryl to keep evolving on its own as
@@ -35,13 +37,11 @@ drawing happened later from that list. That split is now the rule.
 src/
   core/      score (MIDI → notes), clip range, seeded random, stage geometry   no page, no canvas
   looks/
-    tiles/   params.ts · plan.ts · canvas2d.ts
     specimen/  params.ts · plan.ts · webgpu.ts · specimen.wgsl · marks.ts (gizmos)
                recognize.ts, raster.ts (find the shapes) · study.ts, worker.ts (run that)
     webgpu.ts  helpers for any WebGPU look
-    index.ts the list of looks
-  overlays/  notes strip (works over any look)
-  render/    compositor, WebGPU device and shared helpers
+    index.ts   the list of looks
+  render/    draws the reel with a look; the WebGPU device
   export/    frame-by-frame MP4
   app/       sources, timeline, transport, settings panel, saved settings
 server.py, build-app.sh, icon.svg
@@ -70,7 +70,7 @@ interface Look<Params, Plan, Study> {
 }
 
 interface PlanInput { notes: Note[]; clip: Clip; stage: Stage; study: Study }   // notes of the whole song
-interface Stage     { width; height; photo: Rect; background: string; free: Border[]; reserved: Rect | null }
+interface Stage     { width; height; photo: Rect; background: string }
 interface RenderEnv { photo: ImageBitmap; gpu(): Promise<GPUDevice> }
 
 interface Renderer<Params, Plan> {
@@ -86,32 +86,28 @@ created, so moving a slider never recompiles a shader.
 
 Choices behind it:
 
-- **Each look has its own plan type.** A shared scene format would have to describe both tiles and
+- **Each look has its own plan type.** A shared scene format would have to describe both copies of a shape and
   a fluid simulation, and would get in the way of every experiment.
-- **Every renderer outputs a canvas.** The compositor stacks look + overlays with `drawImage`, so
-  2D and WebGPU mix freely, and preview and export share the same path.
-- **`t` only moves forward; going back means `reset`.** Tiles already work this way
-  (`resetAcc`), and feedback or particle looks need it. Simulations advance in fixed steps, so the
+- **Every renderer outputs a canvas.** `Reel` draws it with `drawImage`, so a look can use 2D or
+  WebGPU, and preview and export share the same path.
+- **`t` only moves forward; going back means `reset`.** Feedback or particle looks
+  need this. Simulations advance in fixed steps, so the
   result doesn't depend on the preview's frame rate.
-- **Renderers get the original photo, not the scaled one.** Today tiles sample the photo after it has
-  been scaled to at most 1080 px wide, while your imported photos are 4032 × 3024. New looks can zoom in with
-  real detail. Tiles keep the scaled version so your reels don't change.
-- **`stage.free` is the border left after the notes strip.** The strip reserves its space in the
-  stage, so looks don't need to know about it.
-- **Source lines belong to the tiles look**, because they draw tile data. Only the notes strip is a
-  general overlay.
+- **Renderers get the original photo, not the scaled one.** The reel is 1080 px wide while your imported
+  photos are 4032 × 3024, so a look can zoom in with real detail.
+- **Gizmos belong to the look**, because they draw its plan.
 
 ### Settings
 
-Shared settings (frame, timing, notes strip) are saved once; each look keeps its own. A param is
+Shared settings (frame, timing) are saved once; each look keeps its own. A param is
 declared once and gives the control, label, default and saved value:
 
 ```ts
-flash: range('Flash', { min: 0, max: 1, step: 0.05, default: 0.6, live: true })
+warp: range('Warp amount', { min: 0, max: 1, step: 0.05, default: 0.5, live: true })
 ```
 
-`live: true` means a change only redraws; other changes rebuild the plan. Existing
-`taryl:settings:v1` values are migrated, so your current setup carries over.
+`live: true` means a change only redraws; other changes rebuild the plan. The frame and timing in
+`taryl:settings:v1` are migrated. With a single look, the picker is hidden.
 
 ### Export
 
@@ -119,18 +115,18 @@ Export doesn't record the screen. `src/export/mp4.ts` draws frame 0, 1, 2… at 
 of its own, encodes each one, then writes the MP4 with the audio clip. A slow look takes longer to export
 but never drops a frame, and the page stays usable meanwhile.
 
-Measured on an M2 in headless Chrome 159 with the tiles look: a 45 s reel exports in about 8 s, with exactly
+Measured on an M2 in headless Chrome 159 with the former tiles look: a 45 s reel exports in about 8 s, with exactly
 1,350 frames. Decoded frames match the preview at the same moment, and the sound is aligned to the
 sample. The sound track ends about 30 ms after the picture, because AAC is written in fixed-size blocks.
 
-The video bitrate is capped at 32 Mbps. A look that moves every pixel uses all of it (about 185 MB for 45 s) and is visibly sharper
-than at 16 Mbps; tiles stay around 11 Mbps (about 60 MB).
+The video bitrate is capped at 32 Mbps. Detailed close-ups use all of it (about 185 MB for 45 s)
+and are visibly sharper than at 16 Mbps.
 
 ### WebGPU
 
 `src/render/gpu.ts` keeps one device for all looks; a look asks for it with `gpu()`. If the device is lost,
 the preview prepares the look again and a running export stops with an error instead of producing black
-frames. If the browser has no WebGPU, the page says so and falls back to tiles.
+frames. If the browser has no WebGPU, the page says so.
 
 ### Shape recognition
 
@@ -185,8 +181,8 @@ Export comes before WebGPU because heavier looks are what real-time recording ha
 
 ## Left out until something needs it
 
-- **Porting tiles to WebGPU.** Canvas 2D already draws them well.
-- **Effects stacked over another look** (e.g. feedback over tiles). Looks already output a canvas that
+- **Overlays that work over any look.** The notes strip was one.
+- **Effects stacked over another look** (e.g. feedback). Looks already output a canvas that
   an effect could take as input; add this with the first such effect.
 - **Looks driven by the sound itself** (loudness, frequencies). These must be computed from the decoded audio in
   advance, because a live analyser doesn't exist during export.
@@ -194,8 +190,8 @@ Export comes before WebGPU because heavier looks are what real-time recording ha
 
 ## Adding a look
 
-1. Make a folder in `src/looks/` with its settings (`params.ts`), its `plan` and its renderer. Copy `tiles`
-   to start from Canvas 2D, or `specimen` for WebGPU.
+1. Make a folder in `src/looks/` with its settings (`params.ts`), its `plan` and its renderer. `specimen`
+   shows how with WebGPU; for Canvas 2D, see `src/looks/tiles` in commit `3f3835d`.
 2. Export the look from the folder's `index.ts` and add it to the list in `src/looks/index.ts`.
 
 The picker, the settings panel, saved settings, preview and export then work without further changes.
