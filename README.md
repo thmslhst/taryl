@@ -3,8 +3,7 @@
 Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
 The photo sits in a frame, and each MIDI note places a tile, sampled from the photo, in the
 border around it: lower notes make longer tiles, louder notes brighter ones, so the frame fills
-in with the music. The result is recorded straight from the page and saved as an MP4 (or WebM, depending
-on what Chrome can record).
+in with the music. The result is exported frame by frame as an MP4.
 
 ![Taryl: settings on the left, the reel preview with tiles filling the border above and below the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
 
@@ -42,15 +41,10 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
    Source lines show where each tile
    comes from. Change the seed for a different random layout.
 5. **Overlays**: a notes strip at the top or bottom.
-6. Press **Play** to preview, then **Export reel** to record and download the video.
+6. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,
+   H.264 and AAC). It exports the settings as they were when you clicked.
 
 Your settings are saved in the browser. *Reset to defaults* restores them.
-
-If you get a WebM file, convert it to MP4 before posting, for example:
-
-```bash
-ffmpeg -i reel.webm -c:v libx264 -c:a aac reel.mp4
-```
 
 ## Development
 
@@ -70,7 +64,7 @@ page to `dist/`, which is what `build-app.sh` puts in the app.
 | `index.html`, `src/app/` | The page: files, settings panel, timeline, playback |
 | `src/looks/` | The visuals, one folder each: settings, plan (what happens) and renderer (how it is drawn) |
 | `src/overlays/` | What can go over any look: the notes strip |
-| `src/render/`, `src/export/` | Puts look and overlays together; records the video |
+| `src/render/`, `src/export/` | Puts look and overlays together; makes the MP4 |
 | `src/core/` | MIDI, clip, frame geometry and settings types, with no drawing |
 | `server.py` | Local helper: serves the page, lists and stores imported files, makes thumbnails |
 | `build-app.sh` | Builds `Taryl.app` (launcher, icon, bundled page and helper) |

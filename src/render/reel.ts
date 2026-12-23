@@ -3,15 +3,15 @@ import type { Note } from '../core/midi.ts';
 import type { Values } from '../core/params.ts';
 import { buildStage, REEL, type Frame, type Stage } from '../core/stage.ts';
 import type { AnyLook, Renderer } from '../looks/look.ts';
-import { createNotesStrip, stripReserve, type StripParams } from '../overlays/notes-strip.ts';
+import { createNotesStrip, stripReserve, type Ctx2D, type StripParams } from '../overlays/notes-strip.ts';
 
 export interface ReelSettings { frame: Frame; strip: StripParams; look: Values<any> }
 
 /** The whole picture at any moment: the look, with the overlays on top. Preview and export both use it. */
 export class Reel {
-  readonly canvas: HTMLCanvasElement;
+  readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   stage: Stage | null = null;
-  #ctx: CanvasRenderingContext2D;
+  #ctx: Ctx2D;
   #look: AnyLook | null = null;
   #photo: ImageBitmap | null = null;
   #renderer: Renderer<any, any> | null = null;
@@ -21,10 +21,10 @@ export class Reel {
   #lastT = -Infinity;
   #loads = 0;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas) {
     canvas.width = REEL.width; canvas.height = REEL.height;
     this.canvas = canvas;
-    this.#ctx = canvas.getContext('2d')!;
+    this.#ctx = canvas.getContext('2d') as Ctx2D;
   }
 
   /** Prepares a look for a photo; call `update` next. False if a later `load` replaced this one. */
@@ -64,6 +64,12 @@ export class Reel {
     renderer.frame(t, settings.look);
     this.#ctx.drawImage(renderer.canvas, 0, 0);
     this.#strip!(this.#ctx, t, settings.strip);
+  }
+
+  dispose() {
+    this.#loads++; // drops a load still under way
+    this.#renderer?.dispose();
+    this.#renderer = null; this.stage = null;
   }
 
   describe(t: number): string {

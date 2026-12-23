@@ -6,8 +6,6 @@ import { fmtTime } from './dom.ts';
 interface Hooks {
   duration(): number;
   clip(): Clip;
-  /** true while the clip must not be changed */
-  locked(): boolean;
   setClip(start: number, length?: number): void;
   /** The pointer was released; `t` is set if it was a plain click inside the clip. */
   release(t: number | null): void;
@@ -83,7 +81,7 @@ export function createTimeline(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
 
   canvas.addEventListener('pointerdown', e => {
-    if (!hooks.duration() || hooks.locked()) return;
+    if (!hooks.duration()) return;
     canvas.setPointerCapture(e.pointerId);
     const t = timeAt(e), clip = hooks.clip(), where = hit(e);
     if (where === 'end' || where === 'start') drag = { mode: where, clip };

@@ -12,6 +12,8 @@ export type StripParams = Values<typeof stripParams>;
 /** The part of the stage the strip needs for itself. */
 export const stripReserve = (p: StripParams) => p.position === 'off' ? null : { edge: p.position, height: p.height };
 
+export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 const PAST = 1.5, SPAN = 6; // seconds shown left of the playhead, and in all
 const MAX_DUR = 4;          // seconds: a longer note can disappear before its end
 
@@ -19,7 +21,7 @@ const MAX_DUR = 4;          // seconds: a longer note can disappear before its e
 export function createNotesStrip(notes: Note[], stage: Stage) {
   const lanes = new Map(pitchesOf(notes).map((pitch, i) => [pitch, i]));
 
-  return (ctx: CanvasRenderingContext2D, t: number, params: StripParams) => {
+  return (ctx: Ctx2D, t: number, params: StripParams) => {
     const v = stage.reserved;
     if (!v || !notes.length) return;
     if (params.background === 'frame') { ctx.fillStyle = stage.background; ctx.fillRect(v.x, v.y, v.w, v.h); }

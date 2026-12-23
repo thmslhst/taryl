@@ -1,6 +1,6 @@
 # Taryl: architecture plan
 
-Status: steps 1 and 2 are done; 3 and 4 are next.
+Status: steps 1 to 3 are done; 4 is next.
 
 ## Decision
 
@@ -111,14 +111,13 @@ flash: range('Flash', { min: 0, max: 1, step: 0.05, default: 0.6, live: true })
 
 ### Export
 
-Export stops recording the screen. It draws frame 0, 1, 2… at exactly 30 fps, encodes each one,
-then adds the audio clip and writes the MP4. A slow look takes longer to export but never drops a
-frame.
+Export doesn't record the screen. `src/export/mp4.ts` draws frame 0, 1, 2… at exactly 30 fps on a canvas
+of its own, encodes each one, then writes the MP4 with the audio clip. A slow look takes longer to export
+but never drops a frame, and the page stays usable meanwhile.
 
-Tested on this Mac (M2, headless Chrome 159): a WebGPU shader composited through a 2D canvas and encoded as
-1080 × 1920 H.264 ran at **about 140 fps**, with all 300 frames present and in order. At that speed the
-picture for a 45 s reel takes roughly 10 s instead of 45 s. Audio and MP4 writing were not part of that test, but
-Chrome reports support for encoding AAC.
+Measured on an M2 in headless Chrome 159 with the tiles look: a 45 s reel exports in about 8 s, with exactly
+1,350 frames. Decoded frames match the preview at the same moment, and the sound is aligned to the
+sample. The sound track ends about 30 ms after the picture, because AAC is written in fixed-size blocks.
 
 ### Tools
 
@@ -143,7 +142,7 @@ Each step leaves a working app and is its own commit.
    the panel generated from params.
    *Done when* tiles match `v1`: same tile list across a set of settings and seeds, and same pixels at
    fixed times. The order of random calls in `place()` must be kept for this.
-3. **Frame-by-frame export.** Replace the screen recording.
+3. **Frame-by-frame export.** ✓ Replace the screen recording.
    *Done when* an exported clip has the exact frame count and length, and its audio lines up
    with the notes. AAC encoding can add a short delay at the start, so this is checked, not assumed.
 4. **WebGPU and a second look.** Add the device setup and one real WebGPU look, plus a look picker.
