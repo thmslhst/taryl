@@ -1,6 +1,6 @@
 # Taryl: architecture plan
 
-Status: steps 1 to 3 are done; 4 is next.
+Status: all four steps are done.
 
 ## Decision
 
@@ -36,7 +36,7 @@ src/
   core/      score (MIDI → notes), clip range, seeded random, stage geometry   no page, no canvas
   looks/
     tiles/   params.ts · plan.ts · canvas2d.ts
-    <next>/  params.ts · plan.ts · webgpu.ts
+    ripple/  params.ts · plan.ts · webgpu.ts · ripple.wgsl
     index.ts the list of looks
   overlays/  notes strip (works over any look)
   render/    compositor, WebGPU device and shared helpers
@@ -67,7 +67,7 @@ interface Look<Params, Plan> {
 
 interface PlanInput { notes: Note[]; clip: Clip; stage: Stage }   // notes of the whole song
 interface Stage     { width; height; photo: Rect; background: string; free: Border[]; reserved: Rect | null }
-interface RenderEnv { photo: ImageBitmap }         // step 4 adds the WebGPU device
+interface RenderEnv { photo: ImageBitmap; gpu(): Promise<GPUDevice> }
 
 interface Renderer<Params, Plan> {
   canvas: OffscreenCanvas;                         // 1080 × 1920
@@ -119,6 +119,12 @@ Measured on an M2 in headless Chrome 159 with the tiles look: a 45 s reel export
 1,350 frames. Decoded frames match the preview at the same moment, and the sound is aligned to the
 sample. The sound track ends about 30 ms after the picture, because AAC is written in fixed-size blocks.
 
+### WebGPU
+
+`src/render/gpu.ts` keeps one device for all looks; a look asks for it with `gpu()`. If the device is lost,
+the preview prepares the look again and a running export stops with an error instead of producing black
+frames. If the browser has no WebGPU, the page says so and falls back to tiles.
+
 ### Tools
 
 - **TypeScript + Vite**, no UI framework. You already use Vite in `phaun-studio` and `scalato`.
@@ -145,7 +151,7 @@ Each step leaves a working app and is its own commit.
 3. **Frame-by-frame export.** ✓ Replace the screen recording.
    *Done when* an exported clip has the exact frame count and length, and its audio lines up
    with the notes. AAC encoding can add a short delay at the start, so this is checked, not assumed.
-4. **WebGPU and a second look.** Add the device setup and one real WebGPU look, plus a look picker.
+4. **WebGPU and a second look.** ✓ Add the device setup and one real WebGPU look, plus a look picker.
    *Done when* it previews and exports, and adding it changed nothing in `core`, `export` or `looks/tiles`.
    If something there had to change, the contract gets fixed before a third look.
 
@@ -160,8 +166,10 @@ Export comes before WebGPU because heavier looks are what real-time recording ha
   advance, because a live analyser doesn't exist during export.
 - **Other formats, plugins, a node editor.**
 
-## Open choice
+## Adding a look
 
-The second look, in step 4. Suggestion: **ripple**, where each note sends a wave through the photo from
-a point set by its pitch, with strength from its velocity. It uses the same three files, can't be done well
-in Canvas 2D, and is small enough to test the structure rather than the shader.
+1. Make a folder in `src/looks/` with its settings (`params.ts`), its `plan` and its renderer. Copy `tiles`
+   to start from Canvas 2D, or `ripple` for WebGPU.
+2. Export the look from the folder's `index.ts` and add it to the list in `src/looks/index.ts`.
+
+The picker, the settings panel, saved settings, preview and export then work without further changes.

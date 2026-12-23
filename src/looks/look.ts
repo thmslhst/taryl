@@ -17,6 +17,8 @@ export interface PlanInput {
 export interface RenderEnv {
   /** the photo at its original size */
   photo: ImageBitmap;
+  /** the shared WebGPU device; fails if the browser has none */
+  gpu(): Promise<GPUDevice>;
 }
 
 export interface Renderer<S extends ParamSpecs, Plan> {

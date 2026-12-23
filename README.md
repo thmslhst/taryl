@@ -1,9 +1,9 @@
 # Taryl
 
 Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
-The photo sits in a frame, and each MIDI note places a tile, sampled from the photo, in the
-border around it: lower notes make longer tiles, louder notes brighter ones, so the frame fills
-in with the music. The result is exported frame by frame as an MP4.
+With the *Tiles* look, the photo sits in a frame and each MIDI note places a tile, sampled from the
+photo, in the border around it: lower notes make longer tiles, louder notes brighter ones, so the frame
+fills in with the music. With the *Ripple* look, each note sends a wave through the photo. The result is exported frame by frame as an MP4.
 
 ![Taryl: settings on the left, the reel preview with tiles filling the border above and below the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
 
@@ -37,9 +37,13 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 2. **Frame**: margin and background color around the photo.
 3. **Timing**: where the clip starts in the audio, how long it lasts, and an offset to line the
    MIDI up with the audio.
-4. **Tiles**: fill order, density, orientation, sampling, gap, flash and velocity → opacity.
-   Source lines show where each tile
-   comes from. Change the seed for a different random layout.
+4. **Look**: how the music changes the picture. Each look keeps its own settings.
+   - **Tiles**: each note places a tile in the border. Fill order, density, orientation, sampling, gap,
+     flash and velocity → opacity. Source lines show where each tile comes from.
+   - **Ripple**: each note sends a wave through the photo, from a point set by its pitch. Height, length,
+     speed and lifetime of the waves, shine, and what surrounds the photo. Needs WebGPU, which Chrome has.
+
+   Change the seed for a different random layout.
 5. **Overlays**: a notes strip at the top or bottom.
 6. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,
    H.264 and AAC). It exports the settings as they were when you clicked.

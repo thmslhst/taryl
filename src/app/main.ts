@@ -4,6 +4,8 @@ import { parseMidi, type Note } from '../core/midi.ts';
 import type { ParamSpec } from '../core/params.ts';
 import { frameParams } from '../core/stage.ts';
 import { exportMp4 } from '../export/mp4.ts';
+import { looks } from '../looks/index.ts';
+import type { AnyLook } from '../looks/look.ts';
 import { stripParams } from '../overlays/notes-strip.ts';
 import { Reel, type ReelSettings } from '../render/reel.ts';
 import { $, el, fmtTime } from './dom.ts';
@@ -24,7 +26,7 @@ const playButton = $<HTMLButtonElement>('play'), exportButton = $<HTMLButtonElem
 let photo: ImageBitmap | null = null;
 let midi: Note[] = [];
 let t = 0; // playhead, in song seconds
-let playing = false, seeking = false;
+let playing = false, seeking = false, reviving = false;
 let song: Blob | null = null;
 let exporting: AbortController | null = null;
 
@@ -32,6 +34,31 @@ const clip = () => clipOf(settings.timing, player.duration);
 /** The notes in song seconds, MIDI offset applied. */
 const songNotes = () => midi.map(n => ({ ...n, t: n.t + settings.timing.midiOffset }));
 const reelSettings = (): ReelSettings => ({ frame: settings.frame, strip: settings.strip, look: settings.looks[settings.look] });
+
+// ---------- look and photo ----------
+// Preparing a look for a photo takes a moment. Until it's ready the page keeps showing, and
+// setting up, the previous one: `wanted` is what was asked for last.
+let wanted: { look: AnyLook; photo: ImageBitmap | null } = { look: lookOf(settings), photo: null };
+
+async function show(change: Partial<typeof wanted>): Promise<void> {
+  const mine = wanted = { ...wanted, ...change };
+  try {
+    if (mine.photo && !await reel.load(mine.look, mine.photo)) return; // something else was asked for since
+  } catch (e) {
+    if (wanted !== mine) return;
+    const previous = lookOf(settings);
+    wanted = { ...mine, look: previous };
+    lookPicker.value = previous.id;
+    if (mine.look !== previous || previous === looks[0]) throw e;
+    // the saved look doesn't work here: use the default one instead
+    await show({ look: looks[0] });
+    showStatus(`${previous.name}: ${e instanceof Error ? e.message : e}`, { warn: true, hold: 8 });
+    return;
+  }
+  photo = mine.photo;
+  if (settings.look !== mine.look.id) { settings.look = mine.look.id; showLookControls(); }
+  refresh();
+}
 
 // ---------- drawing ----------
 /** Brings everything up to date after a change of file or setting. */
@@ -63,7 +90,10 @@ function tick() {
     const { start, end } = clip();
     if (!timeline.dragging && (t >= end - 0.01 || t < start - 0.05)) player.time = t = start; // loops, like on Instagram
   }
-  if (reel.stage) {
+  if (reel.lost) { // e.g. after a graphics driver crash: prepare the same look again
+    if (!reviving) show({}).catch(e => showStatus(e.message, { warn: true, hold: 8 })).finally(() => { reviving = false; });
+    reviving = true;
+  } else if (reel.stage) {
     reel.draw(t);
     showTime();
     timeline.draw(t);
@@ -90,12 +120,19 @@ function showClipInfo() {
 }
 
 // ---------- settings panel ----------
-const look = lookOf(settings);
-$('lookName').textContent = look.name;
 buildControls($('frameParams'), 'frame', frameParams, settings.frame, onSetting);
 const timingControls = buildControls($('timingParams'), 'timing', timingParams, settings.timing, onSetting);
-buildControls($('lookParams'), look.id, look.params, settings.looks[look.id], onSetting);
 buildControls($('stripParams'), 'strip', stripParams, settings.strip, onSetting);
+const lookPicker = $<HTMLSelectElement>('look');
+lookPicker.append(...looks.map(l => el('option', { value: l.id, textContent: l.name })));
+lookPicker.onchange = () => show({ look: looks.find(l => l.id === lookPicker.value)! })
+  .catch(e => showStatus(e.message, { warn: true, hold: 8 }));
+function showLookControls() {
+  const look = lookOf(settings);
+  lookPicker.value = look.id;
+  buildControls($('lookParams'), look.id, look.params, settings.looks[look.id], onSetting);
+}
+showLookControls();
 $('resetSettings').onclick = () => { resetSettings(); location.reload(); };
 
 // ---------- timeline ----------
@@ -159,11 +196,8 @@ exportButton.onclick = () => exporting ? exporting.abort() : startExport();
 // ---------- files ----------
 const openers: Record<Kind, (blob: Blob, name: string) => Promise<void>> = {
   async img(blob, name) {
-    const loaded = await createImageBitmap(blob);
-    if (!await reel.load(lookOf(settings), loaded)) return;
-    photo = loaded;
+    await show({ photo: await createImageBitmap(blob) });
     $('nameImg').textContent = name;
-    refresh();
   },
   async audio(blob, name) {
     if (playing) pause();

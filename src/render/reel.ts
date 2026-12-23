@@ -4,6 +4,7 @@ import type { Values } from '../core/params.ts';
 import { buildStage, REEL, type Frame, type Stage } from '../core/stage.ts';
 import type { AnyLook, Renderer } from '../looks/look.ts';
 import { createNotesStrip, stripReserve, type Ctx2D, type StripParams } from '../overlays/notes-strip.ts';
+import { gpuDevice } from './gpu.ts';
 
 export interface ReelSettings { frame: Frame; strip: StripParams; look: Values<any> }
 
@@ -11,6 +12,8 @@ export interface ReelSettings { frame: Frame; strip: StripParams; look: Values<a
 export class Reel {
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   stage: Stage | null = null;
+  /** true once the graphics device this look was using is gone: `load` it again */
+  lost = false;
   #ctx: Ctx2D;
   #look: AnyLook | null = null;
   #photo: ImageBitmap | null = null;
@@ -30,11 +33,13 @@ export class Reel {
   /** Prepares a look for a photo; call `update` next. False if a later `load` replaced this one. */
   async load(look: AnyLook, photo: ImageBitmap): Promise<boolean> {
     const load = ++this.#loads;
-    const renderer = await look.createRenderer({ photo });
+    let device: GPUDevice | null = null;
+    const renderer = await look.createRenderer({ photo, gpu: async () => device = await gpuDevice() });
     if (load !== this.#loads) { renderer.dispose(); return false; }
     this.#renderer?.dispose();
     this.#look = look; this.#photo = photo; this.#renderer = renderer;
-    this.stage = null;
+    this.stage = null; this.lost = false;
+    (device as GPUDevice | null)?.lost.then(() => { if (renderer === this.#renderer) this.lost = true; });
     return true;
   }
 
@@ -58,6 +63,7 @@ export class Reel {
   /** Draws the reel at `t`, in song seconds. */
   draw(t: number) {
     if (!this.stage) return;
+    if (this.lost) throw new Error('The graphics device was reset');
     const settings = this.#settings!, renderer = this.#renderer!;
     if (t < this.#lastT) this.restart(settings);
     this.#lastT = t;
