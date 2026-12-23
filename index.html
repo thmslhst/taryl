@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Taryl</title>
-<link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/src/app/style.css">
 </head>
 <body>
 <aside>
@@ -13,60 +13,21 @@
   <div class="file"><label>Audio</label><span class="name" id="nameAudio">–</span><button data-lib="audio">Change</button></div>
   <div class="file"><label>MIDI</label><span class="name" id="nameMidi">–</span><button data-lib="midi">Change</button></div>
   <button id="openLib">Browse imported files</button>
-  <p class="hint" id="libHint">Drop new files anywhere on the page: they’re copied into your <b>imported</b> folder.</p>
+  <p class="hint">Drop new files anywhere on the page: they’re copied into your <b>imported</b> folder.</p>
 
   <h2>Frame</h2>
-  <div class="row"><label>Margin</label><input type="range" id="margin" min="0" max="25" step="0.5" value="0"><span id="marginV"></span></div>
-  <div class="row two"><label>Color</label><input type="color" id="grey" value="#6b6b6b"></div>
+  <div id="frameParams"></div>
   <p class="hint" id="frameInfo"></p>
 
   <h2>Timing</h2>
-  <div class="row two"><label>Clip start (s)</label><input type="number" id="clipIn" min="0" step="0.1" value="0"></div>
-  <div class="row two"><label>Length (s)</label><input type="number" id="clipLen" min="1" step="1" value="45"></div>
-  <div class="row two"><label>MIDI offset (s)</label><input type="number" id="offset" step="0.01" value="0"></div>
+  <div id="timingParams"></div>
   <p class="hint" id="clipInfo"></p>
 
-  <h2>Tiles</h2>
-  <div class="row two"><label>Fill order</label>
-    <select id="order">
-      <option value="scatter">Scatter</option>
-      <option value="rise">Rise (bottom → top)</option>
-      <option value="fall">Fall (top → bottom)</option>
-    </select></div>
-  <div class="row"><label>Fill target</label><input type="range" id="fill" min="30" max="300" step="5" value="150"><span id="fillV"></span></div>
-  <div class="row"><label>Prefill</label><input type="range" id="prefill" min="0" max="100" step="5" value="100"><span id="prefillV"></span></div>
-  <div class="row"><label>Prefill opacity</label><input type="range" id="prefillOp" min="0.1" max="1" step="0.05" value="0.6"><span id="prefillOpV"></span></div>
-  <div class="row two"><label>Orientation</label>
-    <select id="orient">
-      <option value="along">Along the photo edge</option>
-      <option value="across">Across (pointing out)</option>
-    </select></div>
-  <div class="row"><label>Sample zoom</label><input type="range" id="zoom" min="0.5" max="4" step="0.1" value="1"><span id="zoomV"></span></div>
-  <div class="row two"><label>Sample from</label>
-    <select id="source">
-      <option value="echo">Same row / column</option>
-      <option value="random">Anywhere in photo</option>
-    </select></div>
-  <div class="row"><label>Gap</label><input type="range" id="gap" min="0" max="8" step="1" value="0"><span id="gapV"></span></div>
-  <div class="row"><label>Flash</label><input type="range" id="flash" min="0" max="1" step="0.05" value="0.6"><span id="flashV"></span></div>
-  <div class="row"><label>Vel → opacity</label><input type="range" id="velOp" min="0" max="1" step="0.05" value="0.35"><span id="velOpV"></span></div>
-  <div class="row two"><label>Seed</label>
-    <div style="display:flex;gap:6px"><input type="number" id="seed" value="7"><button id="reroll" title="New random layout">↻</button></div></div>
+  <h2 id="lookName"></h2>
+  <div id="lookParams"></div>
 
   <h2>Overlays</h2>
-  <div class="row"><label>Source lines</label><input type="range" id="gizmo" min="0" max="1" step="0.05" value="0.8"><span id="gizmoV"></span></div>
-  <div class="row two"><label>Notes strip</label>
-    <select id="vizPos">
-      <option value="top">Top</option>
-      <option value="bottom">Bottom</option>
-      <option value="off">Off</option>
-    </select></div>
-  <div class="row"><label>Strip height</label><input type="range" id="vizH" min="40" max="320" step="4" value="100"><span id="vizHV"></span></div>
-  <div class="row two"><label>Strip background</label>
-    <select id="vizBg">
-      <option value="frame">Frame color</option>
-      <option value="none">Transparent</option>
-    </select></div>
+  <div id="stripParams"></div>
 
   <h2>Settings</h2>
   <p class="hint" style="margin-bottom:8px">Your changes are saved in this browser.</p>
@@ -74,7 +35,7 @@
 </aside>
 
 <main>
-  <canvas id="view" width="1080" height="1920"></canvas>
+  <canvas id="view"></canvas>
   <canvas id="wave" title="Drag the window to move the clip · drag its edges to change length · click inside to seek"></canvas>
   <div class="transport">
     <button id="play" disabled>Play</button>
@@ -84,8 +45,6 @@
   </div>
   <div class="status" id="status">Loading…</div>
 </main>
-
-<audio id="audio" preload="auto"></audio>
 
 <div id="lib" hidden>
   <div class="lib-panel" role="dialog" aria-label="Imported files">
@@ -104,6 +63,6 @@
 </div>
 <input type="file" id="fImport" multiple accept="image/*,audio/*,.mid,.midi" hidden>
 
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/app/main.ts"></script>
 </body>
 </html>

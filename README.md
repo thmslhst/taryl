@@ -39,8 +39,9 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 3. **Timing**: where the clip starts in the audio, how long it lasts, and an offset to line the
    MIDI up with the audio.
 4. **Tiles**: fill order, density, orientation, sampling, gap, flash and velocity → opacity.
-   Change the seed for a different random layout.
-5. **Overlays**: source lines and a notes strip at the top or bottom.
+   Source lines show where each tile
+   comes from. Change the seed for a different random layout.
+5. **Overlays**: a notes strip at the top or bottom.
 6. Press **Play** to preview, then **Export reel** to record and download the video.
 
 Your settings are saved in the browser. *Reset to defaults* restores them.
@@ -66,7 +67,13 @@ page to `dist/`, which is what `build-app.sh` puts in the app.
 
 | File | What it is |
 | --- | --- |
-| `index.html`, `src/` | The page: UI, rendering and export |
+| `index.html`, `src/app/` | The page: files, settings panel, timeline, playback |
+| `src/looks/` | The visuals, one folder each: settings, plan (what happens) and renderer (how it is drawn) |
+| `src/overlays/` | What can go over any look: the notes strip |
+| `src/render/`, `src/export/` | Puts look and overlays together; records the video |
+| `src/core/` | MIDI, clip, frame geometry and settings types, with no drawing |
 | `server.py` | Local helper: serves the page, lists and stores imported files, makes thumbnails |
 | `build-app.sh` | Builds `Taryl.app` (launcher, icon, bundled page and helper) |
 | `icon.svg` | App icon source |
+
+[docs/architecture.md](docs/architecture.md) explains the structure and what comes next.

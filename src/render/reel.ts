@@ -1,0 +1,72 @@
+import type { Clip } from '../core/clip.ts';
+import type { Note } from '../core/midi.ts';
+import type { Values } from '../core/params.ts';
+import { buildStage, REEL, type Frame, type Stage } from '../core/stage.ts';
+import type { AnyLook, Renderer } from '../looks/look.ts';
+import { createNotesStrip, stripReserve, type StripParams } from '../overlays/notes-strip.ts';
+
+export interface ReelSettings { frame: Frame; strip: StripParams; look: Values<any> }
+
+/** The whole picture at any moment: the look, with the overlays on top. Preview and export both use it. */
+export class Reel {
+  readonly canvas: HTMLCanvasElement;
+  stage: Stage | null = null;
+  #ctx: CanvasRenderingContext2D;
+  #look: AnyLook | null = null;
+  #photo: ImageBitmap | null = null;
+  #renderer: Renderer<any, any> | null = null;
+  #plan: unknown;
+  #strip: ReturnType<typeof createNotesStrip> | null = null;
+  #settings: ReelSettings | null = null;
+  #lastT = -Infinity;
+  #loads = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    canvas.width = REEL.width; canvas.height = REEL.height;
+    this.canvas = canvas;
+    this.#ctx = canvas.getContext('2d')!;
+  }
+
+  /** Prepares a look for a photo; call `update` next. False if a later `load` replaced this one. */
+  async load(look: AnyLook, photo: ImageBitmap): Promise<boolean> {
+    const load = ++this.#loads;
+    const renderer = await look.createRenderer({ photo });
+    if (load !== this.#loads) { renderer.dispose(); return false; }
+    this.#renderer?.dispose();
+    this.#look = look; this.#photo = photo; this.#renderer = renderer;
+    this.stage = null;
+    return true;
+  }
+
+  /** Rebuilds everything from the music and the settings. */
+  update(notes: Note[], clip: Clip, settings: ReelSettings) {
+    if (!this.#look || !this.#photo) return;
+    this.stage = buildStage(this.#photo, settings.frame, stripReserve(settings.strip));
+    this.#plan = this.#look.plan({ notes, clip, stage: this.stage }, settings.look);
+    this.#strip = createNotesStrip(notes, this.stage);
+    this.restart(settings);
+  }
+
+  /** Starts the picture over with the same plan: enough after a change to a `live` setting. */
+  restart(settings: ReelSettings) {
+    this.#settings = settings;
+    if (!this.stage) return;
+    this.#renderer!.reset(this.#plan, this.stage, settings.look);
+    this.#lastT = -Infinity;
+  }
+
+  /** Draws the reel at `t`, in song seconds. */
+  draw(t: number) {
+    if (!this.stage) return;
+    const settings = this.#settings!, renderer = this.#renderer!;
+    if (t < this.#lastT) this.restart(settings);
+    this.#lastT = t;
+    renderer.frame(t, settings.look);
+    this.#ctx.drawImage(renderer.canvas, 0, 0);
+    this.#strip!(this.#ctx, t, settings.strip);
+  }
+
+  describe(t: number): string {
+    return this.stage ? this.#look!.describe?.(this.#plan, t) ?? '' : '';
+  }
+}

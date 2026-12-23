@@ -1,6 +1,6 @@
 # Taryl: architecture plan
 
-Status: proposed, nothing built yet.
+Status: steps 1 and 2 are done; 3 and 4 are next.
 
 ## Decision
 
@@ -15,19 +15,19 @@ available as a git tag (`v1`).
 A separate project would only make sense if you wanted today's Taryl to keep evolving on its own as
 a different tool.
 
-## What is in the way today
+## What was in the way in v1
 
-`index.html` works well, but four things in it block a second visual or a second renderer:
+Line numbers refer to `index.html` at the tag `v1`. It worked well, but four things in it blocked a second visual or a second renderer:
 
-| Today | Why it blocks |
+| In v1 | Why it blocked |
 | --- | --- |
 | Sliders are the state: layout and drawing read them directly, e.g. `$('velOp').value` in `noteAlpha` (`index.html:429`) | Nothing can be drawn without this exact page |
 | `render(t)` (`index.html:489`) draws the reel and also updates the time, seek bar, waveform and status | The reel can't be drawn on its own, e.g. for export |
 | Each setting is declared in up to four places: HTML, `labels()`, `SAVED` and the listener lists (`index.html:695`–`746`) | Every new look means editing all of them |
 | Export records the screen in real time (`index.html:658`) | A heavy shader that drops frames in preview drops them in the video too |
 
-One part is already right: `place()` (`index.html:328`) turns notes into a plain list of tiles, and
-drawing happens later from that list. The plan makes that split the rule.
+One part was already right: `place()` (`index.html:328`) turns notes into a plain list of tiles, and
+drawing happened later from that list. That split is now the rule.
 
 ## Structure
 
@@ -61,20 +61,24 @@ interface Look<Params, Plan> {
   id: string; name: string;
   params: ParamSpecs<Params>;                      // the panel is generated from this
   plan(input: PlanInput, params: Params): Plan;    // same input + seed = same plan
+  describe?(plan: Plan, t: number): string;        // the line under the preview
   createRenderer(env: RenderEnv): Promise<Renderer<Params, Plan>>;
 }
 
-interface PlanInput { notes: Note[]; clip: { start: number; end: number }; stage: Stage }
-interface Stage     { width: number; height: number; photo: Rect; background: string; free: Rect[] }
-interface RenderEnv { photo: ImageBitmap; stage: Stage; gpu(): Promise<GPUDevice> }
+interface PlanInput { notes: Note[]; clip: Clip; stage: Stage }   // notes of the whole song
+interface Stage     { width; height; photo: Rect; background: string; free: Border[]; reserved: Rect | null }
+interface RenderEnv { photo: ImageBitmap }         // step 4 adds the WebGPU device
 
 interface Renderer<Params, Plan> {
   canvas: OffscreenCanvas;                         // 1080 × 1920
-  reset(plan: Plan, params: Params): void;         // back to the first frame of the clip
+  reset(plan: Plan, stage: Stage, params: Params): void;   // back to the first frame of the clip
   frame(t: number, params: Params): void;          // t in song seconds, never goes backwards
   dispose(): void;
 }
 ```
+
+The exact types are in `src/looks/look.ts`. The renderer gets the stage at each `reset`, not when it is
+created, so moving a slider never recompiles a shader.
 
 Choices behind it:
 
@@ -132,10 +136,10 @@ and `/thumb` to it, rewriting the `Host` header because the helper rejects unkno
 
 Each step leaves a working app and is its own commit.
 
-1. **Tooling.** Tag `v1`. Add Vite and TypeScript, move the page's script across unchanged, and update
+1. **Tooling.** ✓ Tag `v1`. Add Vite and TypeScript, move the page's script across unchanged, and update
    `server.py` and `build-app.sh`.
    *Done when* `Taryl.app` builds and behaves as before.
-2. **Split and first look.** Create `core`, `app`, `overlays`, the compositor and `looks/tiles`, with
+2. **Split and first look.** ✓ Create `core`, `app`, `overlays`, the compositor and `looks/tiles`, with
    the panel generated from params.
    *Done when* tiles match `v1`: same tile list across a set of settings and seeds, and same pixels at
    fixed times. The order of random calls in `place()` must be kept for this.
