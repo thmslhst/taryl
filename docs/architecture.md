@@ -119,6 +119,9 @@ Measured on an M2 in headless Chrome 159 with the tiles look: a 45 s reel export
 1,350 frames. Decoded frames match the preview at the same moment, and the sound is aligned to the
 sample. The sound track ends about 30 ms after the picture, because AAC is written in fixed-size blocks.
 
+The video bitrate is capped at 32 Mbps. Ripple uses all of it (about 185 MB for 45 s) and is visibly sharper
+than at 16 Mbps; tiles stay around 11 Mbps (about 60 MB).
+
 ### WebGPU
 
 `src/render/gpu.ts` keeps one device for all looks; a look asks for it with `gpu()`. If the device is lost,

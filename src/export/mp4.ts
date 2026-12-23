@@ -6,6 +6,8 @@ import type { AnyLook } from '../looks/look.ts';
 import { Reel, type ReelSettings } from '../render/reel.ts';
 
 const FPS = 30, SAMPLE_RATE = 48000;
+// A ceiling: calm pictures use less. Looks that move every pixel need it to keep fine detail.
+const VIDEO_BITRATE = 32e6;
 
 /** Everything the video is made of. The export works on its own copy, so the page stays usable. */
 export interface ExportJob {
@@ -34,7 +36,7 @@ export async function exportMp4(job: ExportJob, onProgress: (done: number) => vo
     await reel.load(look, photo);
     reel.update(notes, clip, settings);
 
-    const video = new CanvasSource(reel.canvas, { codec: 'avc', quality: new Quality({ bitrate: 16e6 }) });
+    const video = new CanvasSource(reel.canvas, { codec: 'avc', quality: new Quality({ bitrate: VIDEO_BITRATE }) });
     const audio = new AudioBufferSource({ codec: 'aac', quality: new Quality({ bitrate: 256e3 }) });
     output.addVideoTrack(video, { frameRate: FPS });
     output.addAudioTrack(audio);
