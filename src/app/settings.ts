@@ -23,7 +23,13 @@ const fromV1 = (o: Record<string, unknown>) => ({
 });
 
 export function loadSettings(): Settings {
-  const v1 = read(STORE_V1), saved = read(STORE) ?? (v1 && fromV1(v1)) ?? {};
+  const v1 = read(STORE_V1);
+  return parseSettings(read(STORE) ?? (v1 && fromV1(v1)));
+}
+
+/** Valid settings from a stored copy; anything missing or invalid gets its default. */
+export function parseSettings(raw: any): Settings {
+  const saved = raw ?? {};
   return {
     frame: parseValues(frameParams, saved.frame),
     timing: parseValues(timingParams, saved.timing),

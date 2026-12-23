@@ -8,6 +8,14 @@
 </head>
 <body>
 <aside>
+  <h2>Save file</h2>
+  <div class="file"><span class="name" id="saveName">Not saved yet</span><span class="edited" id="saveEdited" hidden>edited</span></div>
+  <div class="buttons">
+    <button id="openSave" title="Open a save file (⌘O)" disabled>Open…</button>
+    <button id="save" title="Save (⌘S)" disabled>Save</button>
+    <button id="saveAs" title="Save to a new file (⇧⌘S)" disabled>Save as…</button>
+  </div>
+
   <h2>Sources</h2>
   <div class="file"><label>Image</label><span class="name" id="nameImg">–</span><button data-lib="img">Change</button></div>
   <div class="file"><label>Audio</label><span class="name" id="nameAudio">–</span><button data-lib="audio">Change</button></div>
@@ -28,7 +36,7 @@
   <div id="lookParams"></div>
 
   <h2>Settings</h2>
-  <p class="hint" style="margin-bottom:8px">Your changes are saved in this browser.</p>
+  <p class="hint" style="margin-bottom:8px">Taryl reopens with your latest settings, even if you didn’t save them to a file.</p>
   <button id="resetSettings">Reset to defaults</button>
 </aside>
 

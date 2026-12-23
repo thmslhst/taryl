@@ -43,7 +43,7 @@ src/
     index.ts   the list of looks
   render/    draws the reel with a look; the WebGPU device
   export/    frame-by-frame MP4
-  app/       sources, timeline, transport, settings panel, saved settings
+  app/       sources, timeline, transport, settings panel, saved settings, save files
 server.py, build-app.sh, icon.svg
 ```
 
@@ -108,6 +108,10 @@ warp: range('Warp amount', { min: 0, max: 1, step: 0.05, default: 0.5, live: tru
 
 `live: true` means a change only redraws; other changes rebuild the plan. The frame and timing in
 `taryl:settings:v1` are migrated. With a single look, the picker is hidden.
+
+A save file (`src/app/savefile.ts`) is JSON with those same settings, read with the same checks as the ones in the
+browser, plus the names of the three source files. So a new param needs nothing extra: older saves get its default.
+Raise `VERSION` there only for a change that older versions of Taryl can't read.
 
 ### Export
 

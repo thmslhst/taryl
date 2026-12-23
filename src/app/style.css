@@ -23,6 +23,9 @@ input[type=color] { width: 100%; height: 26px; border: 1px solid var(--line); ba
 .file label { flex: none; width: 52px; color: var(--dim); }
 .file .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file input { display: none; }
+.edited { flex: none; color: var(--dim); }
+.buttons { display: flex; gap: 6px; }
+.buttons button { flex: 1; }
 button { background: #2a2a28; color: var(--fg); border: 1px solid #3a3a37; border-radius: 4px;
   padding: 5px 10px; font: inherit; cursor: pointer; }
 button:hover { border-color: #55554f; }

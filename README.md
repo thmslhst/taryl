@@ -50,7 +50,16 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 5. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,
    H.264 and AAC). It exports the settings as they were when you clicked.
 
-Your settings are saved in the browser. *Reset to defaults* restores them.
+Taryl reopens with your latest settings and files. *Reset to defaults* puts the settings back to how they were at first.
+
+### Save files
+
+To keep several versions, or go back to one later, save to a file: **Save** (⌘S), **Save as…** (⇧⌘S) and
+**Open…** (⌘O), or drop a save file on the page. You choose where the file goes. *edited* next to its name means
+there are changes that aren't in it yet.
+
+A `.taryl` file is a small text file with all the settings and the *names* of the image, audio and MIDI. The
+files themselves stay in `imported/`, so keep them there. If one is missing, Taryl says which, and opens the rest.
 
 ## Development
 
@@ -67,7 +76,7 @@ page to `dist/`, which is what `build-app.sh` puts in the app.
 
 | File | What it is |
 | --- | --- |
-| `index.html`, `src/app/` | The page: files, settings panel, timeline, playback |
+| `index.html`, `src/app/` | The page: files, settings panel, timeline, playback, save files |
 | `src/looks/` | The visuals, one folder each: settings, plan (what happens) and renderer (how it is drawn). For now there is one, *Specimen* |
 | `src/render/`, `src/export/` | Draws the reel with a look; makes the MP4 |
 | `src/core/` | MIDI, clip, frame geometry and settings types, with no drawing |

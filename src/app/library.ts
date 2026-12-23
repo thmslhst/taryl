@@ -5,26 +5,33 @@ import { showStatus } from './status.ts';
 // The names of the last image, audio and MIDI used are kept in this browser and reopened next time.
 
 export type Kind = 'img' | 'audio' | 'midi';
+/** The names, in imported, of the files in use. */
+export type SourceNames = Partial<Record<Kind, string>>;
 interface Imported { name: string; kind: Kind; size: number; mtime: number }
 type OpenFile = (kind: Kind, blob: Blob, name: string) => Promise<void>;
 
 const FILES_STORE = 'taryl:files:v2';
-const KINDS: [Kind, string][] = [['img', 'Images'], ['audio', 'Audio'], ['midi', 'MIDI']];
+export const KINDS: [Kind, string][] = [['img', 'Images'], ['audio', 'Audio'], ['midi', 'MIDI']];
 
-const lastFiles = (): Partial<Record<Kind, string>> => { try { return JSON.parse(localStorage.getItem(FILES_STORE) || '{}'); } catch { return {}; } };
+const lastFiles = (): SourceNames => { try { return JSON.parse(localStorage.getItem(FILES_STORE) || '{}'); } catch { return {}; } };
 const remember = (kind: Kind, name: string) => {
   try { localStorage.setItem(FILES_STORE, JSON.stringify({ ...lastFiles(), [kind]: name })); } catch {}
 };
 const kindOf = (f: File): Kind | null => /\.midi?$/i.test(f.name) ? 'midi'
   : f.type.startsWith('image/') ? 'img'
   : f.type.startsWith('audio/') || /\.(wav|aiff?|mp3|m4a|flac|ogg|aac)$/i.test(f.name) ? 'audio' : null;
+export const SAVE_EXTENSION = '.taryl';
+const isSaveFile = (f: File) => f.name.toLowerCase().endsWith(SAVE_EXTENSION);
 const fileURL = (name: string) => 'imported/' + encodeURIComponent(name);
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 const fmtSize = (b: number) => b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
 const fmtDate = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Sets up importing and the imported-files browser. `open` is called with each file to use. */
-export function createLibrary(open: OpenFile) {
+/**
+ * Sets up importing and the imported-files browser. `open` is called with each file to use,
+ * `openSave` with a save file dropped on the page.
+ */
+export function createLibrary(open: OpenFile, openSave: (file: File) => Promise<void>) {
   let shown: Kind | 'all' = 'all';
   const dialog = $('lib'), picker = $<HTMLInputElement>('fImport');
   const tabs = [...document.querySelectorAll<HTMLElement>('#libTabs button')];
@@ -54,7 +61,11 @@ export function createLibrary(open: OpenFile) {
     try { await use(kind, f, name); } catch (e) { showStatus(message(e), { warn: true }); }
     if (!dialog.hidden) render();
   }
-  async function importFiles(files: File[]) { for (const f of files) await importFile(f); }
+  async function importFiles(files: File[]) {
+    for (const f of files) if (!isSaveFile(f)) await importFile(f);
+    const save = files.find(isSaveFile); // last: it may need the files dropped with it
+    if (save) await openSave(save);
+  }
 
   async function render() {
     const body = $('libBody');
@@ -122,6 +133,8 @@ export function createLibrary(open: OpenFile) {
   });
 
   return {
+    /** Uses a file that is already in imported. */
+    openImported,
     /** Reopens the last files used, skipping those that are gone. */
     async reopenLast() {
       const last = lastFiles();

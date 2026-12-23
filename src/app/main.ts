@@ -8,9 +8,10 @@ import { looks } from '../looks/index.ts';
 import type { AnyLook } from '../looks/look.ts';
 import { Reel, type ReelSettings } from '../render/reel.ts';
 import { $, el, fmtTime } from './dom.ts';
-import { createLibrary, type Kind } from './library.ts';
-import { buildControls } from './panel.ts';
+import { createLibrary, KINDS, type Kind, type SourceNames } from './library.ts';
+import { buildControls, type Controls } from './panel.ts';
 import { createPlayer } from './player.ts';
+import { createSaveFile, type Save } from './savefile.ts';
 import { loadSettings, lookOf, resetSettings, saveSettings } from './settings.ts';
 import { describeReel, showStatus } from './status.ts';
 import { createTimeline, readPeaks } from './timeline.ts';
@@ -27,6 +28,7 @@ let midi: Note[] = [];
 let t = 0; // playhead, in song seconds
 let playing = false, seeking = false, reviving = false;
 let song: Blob | null = null;
+const sources: SourceNames = {};
 let exporting: AbortController | null = null;
 
 const clip = () => clipOf(settings.timing, player.duration);
@@ -61,9 +63,13 @@ async function show(change: Partial<typeof wanted>): Promise<void> {
 }
 
 // ---------- drawing ----------
+function keepSettings() {
+  saveSettings(settings);
+  saveFile.changed();
+}
 /** Brings everything up to date after a change of file or setting. */
 function refresh() {
-  saveSettings(settings);
+  keepSettings();
   showClipInfo();
   const notes = songNotes();
   timeline.setNotes(notes);
@@ -80,7 +86,7 @@ function refreshSoon() {
 }
 function onSetting(spec: ParamSpec) {
   if (!spec.live) return refresh();
-  saveSettings(settings);
+  keepSettings();
   reel.restart(reelSettings());
 }
 
@@ -120,8 +126,12 @@ function showClipInfo() {
 }
 
 // ---------- settings panel ----------
-buildControls($('frameParams'), 'frame', frameParams, settings.frame, onSetting);
-const timingControls = buildControls($('timingParams'), 'timing', timingParams, settings.timing, onSetting);
+let timingControls: Controls;
+function showControls() {
+  buildControls($('frameParams'), 'frame', frameParams, settings.frame, onSetting);
+  timingControls = buildControls($('timingParams'), 'timing', timingParams, settings.timing, onSetting);
+  showLookControls();
+}
 const lookPicker = $<HTMLSelectElement>('look');
 lookPicker.append(...looks.map(l => el('option', { value: l.id, textContent: l.name })));
 lookPicker.hidden = looks.length < 2; // nothing to pick
@@ -141,7 +151,7 @@ view.onclick = e => {
   showLookControls();
   refresh();
 };
-showLookControls();
+showControls();
 $('resetSettings').onclick = () => { resetSettings(); location.reload(); };
 
 // ---------- timeline ----------
@@ -227,7 +237,29 @@ const openers: Record<Kind, (blob: Blob, name: string) => Promise<void>> = {
     refresh();
   },
 };
-const library = createLibrary((kind, blob, name) => openers[kind](blob, name));
+const library = createLibrary(async (kind, blob, name) => {
+  await openers[kind](blob, name);
+  sources[kind] = name;
+  saveFile.changed();
+}, file => saveFile.openDropped(file));
+
+// ---------- save file ----------
+/** Switches to the settings and files of a save. A file that can't be used leaves the current one in place. */
+async function applySave(save: Save): Promise<string[]> {
+  if (playing) pause();
+  // replaced, not modified: the reel keeps drawing with the old ones until the new photo is ready
+  Object.assign(settings, save.settings);
+  showControls();
+  if (wanted.look !== lookOf(settings)) await show({ look: lookOf(settings) });
+  const problems: string[] = [];
+  for (const [kind] of KINDS) {
+    const name = save.files[kind];
+    if (name) await library.openImported(kind, name).catch(e => problems.push(e instanceof Error ? e.message : String(e)));
+  }
+  refresh();
+  return problems;
+}
+const saveFile = createSaveFile({ contents: () => ({ files: sources, settings }), apply: applySave });
 
 // ---------- start ----------
 function showMissing() {
@@ -238,4 +270,5 @@ function showMissing() {
 showClipInfo();
 requestAnimationFrame(tick);
 await library.reopenLast();
+await saveFile.start();
 showMissing();
