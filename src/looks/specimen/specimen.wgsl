@@ -1,6 +1,5 @@
 struct Settings {
   photo: vec4f,       // where the photo is, in reel pixels: x, y, width, height
-  shown: vec4f,       // where it stops and the background starts: left, top, right, bottom
   background: vec4f,
   lines: vec4f,       // color of everything that is drawn as a line
   time: f32,
@@ -43,8 +42,7 @@ struct Mark { a: vec2f, b: vec2f, width: f32, alpha: f32, glyph: f32 } // a line
 @group(0) @binding(4) var photo: texture_2d<f32>;
 @group(0) @binding(5) var distances: texture_2d_array<f32>; // to each shape's edge, negative inside, 1 = the photo's width
 @group(0) @binding(6) var letters: texture_2d<f32>;
-@group(0) @binding(7) var mirrored: sampler;
-@group(0) @binding(8) var clamped: sampler;
+@group(0) @binding(7) var smooth_sampler: sampler;
 
 const TAU = 6.2831853;
 const PAD = 0.24;       // room around a copy for its shadow, in shape radiuses
@@ -52,6 +50,12 @@ const CELLS = 32u;      // a copy is a sheet of 32 × 32 cells that can be bent
 const RING_LIFE = 1.8;  // seconds; also in webgpu.ts
 
 fn photoAt(p: vec2f) -> vec2f { return (p - s.photo.xy) / s.photo.zw; }
+
+/** Distance from p to the edge of the photo, in reel pixels: negative inside. */
+fn photoEdge(p: vec2f) -> f32 {
+  let past = max(s.photo.xy - p, p - s.photo.xy - s.photo.zw);
+  return length(max(past, vec2f(0))) + min(max(past.x, past.y), 0);
+}
 
 /** Lays a color over another; both have their alpha multiplied in. */
 fn over(top: vec4f, below: vec4f) -> vec4f { return top + below * (1 - top.a); }
@@ -63,13 +67,14 @@ fn over(top: vec4f, below: vec4f) -> vec4f { return top + below * (1 - top.a); }
 
 /** Distance from p to the edge of a shape in the photo, in reel pixels; also works beyond the photo. */
 fn distanceTo(p: vec2f, shape: u32) -> f32 {
-  let inPhoto = clamp(p, s.photo.xy, s.photo.xy + s.photo.zw);
-  return textureSampleLevel(distances, clamped, photoAt(inPhoto), shape, 0).r * s.photo.z + length(p - inPhoto);
+  let d = textureSampleLevel(distances, smooth_sampler, photoAt(p), shape, 0).r * s.photo.z; // beyond the photo: as at its edge
+  let beyond = max(photoEdge(p), 0);
+  return select(d, max(d, 0) + beyond, beyond > 0);
 }
 
 @fragment fn backFragment(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let p = pos.xy;
-  var color = textureSample(photo, mirrored, photoAt(p)).rgb;
+  var color = textureSample(photo, smooth_sampler, photoAt(p)).rgb;
 
   var d = 1e6;
   for (var i = 0u; i < s.shapeCount; i++) { d = min(d, distanceTo(p, i)); }
@@ -78,8 +83,7 @@ fn distanceTo(p: vec2f, shape: u32) -> f32 {
   let dimmed = mix(color, gray, 0.55) * 0.5 * (1 - 0.35 * exp(-max(d, 0) / 36));
   color = mix(color, dimmed, s.dim * begun * smoothstep(-1.0, 3.0, d));
 
-  let inside = clamp(min(p - s.shown.xy, s.shown.zw - p) + 0.5, vec2f(0), vec2f(1));
-  color = mix(s.background.rgb, color, inside.x * inside.y);
+  color = mix(s.background.rgb, color, clamp(0.5 - photoEdge(p), 0, 1));
 
   // every note sends three thin lines outward that keep the shape of the outline
   for (var i = s.firstRing; i < s.endCopy; i++) {
@@ -168,9 +172,10 @@ fn noise(p: vec2f) -> f32 { // smooth, 0 to 1
 
 @fragment fn copyFragment(v: CopyVertex) -> @location(0) vec4f {
   let c = copies[v.id]; let shape = shapes[c.shape];
-  let uv = photoAt(shape.center + v.q * shape.radius);
-  let photoColor = textureSample(photo, mirrored, uv).rgb;
-  var d = textureSampleLevel(distances, clamped, uv, c.shape, 0).r * s.photo.z / shape.radius;
+  let source = shape.center + v.q * shape.radius; let uv = photoAt(source);
+  let photoColor = textureSample(photo, smooth_sampler, uv).rgb;
+  var d = textureSampleLevel(distances, smooth_sampler, uv, c.shape, 0).r * s.photo.z;
+  d = max(d, photoEdge(source)) / shape.radius; // a shape cut off by the photo ends there
 
   // at the end the edge eats its way in, unevenly
   let gone = 1 - clamp((c.end - s.time) / min(1.4, 0.4 * s.life), 0, 1);
@@ -182,7 +187,7 @@ fn noise(p: vec2f) -> f32 { // smooth, 0 to 1
   let left = 1 - gone;
   let border = shape.extent / shape.radius + PAD - abs(v.q); // to the end of the sheet
 
-  let shade = s.shadow * 0.65 * exp(-max(d, 0) / 0.085) * smoothstep(0, 0.12, min(border.x, border.y)) * v.arrived * left;
+  let shade = s.shadow * 0.65 * exp(-max(d, 0) / 0.085) * smoothstep(0, 0.12, min(border.x, border.y)) * v.arrived * pow(left, 4); // gone before the copy is
   var color = vec4f(0, 0, 0, shade);
   let lit = photoColor * (1 + 0.5 * c.vel * exp(-5 * age));
   color = over(vec4f(lit, 1) * clamp(0.5 - d / pixel, 0, 1), color);

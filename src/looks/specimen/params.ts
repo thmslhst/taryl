@@ -23,7 +23,6 @@ export const specimenParams = {
 
   shadow: range('Shadow', { min: 0, max: 1, step: 0.05, default: 0.5, format: decimals, live: true }),
   dim: range('Dim photo', { min: 0, max: 1, step: 0.05, default: 0.45, format: decimals, live: true }),
-  around: select('Around photo', { options: { frame: 'Frame color', mirror: 'Mirrored photo' }, default: 'mirror', live: true }),
 
   outline: range('Outline', { min: 0, max: 1, step: 0.05, default: 0.9, format: decimals, live: true }),
   rings: range('Contour rings', { min: 0, max: 1, step: 0.05, default: 0.6, format: decimals, live: true }),

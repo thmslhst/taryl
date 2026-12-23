@@ -36,9 +36,9 @@ src/
   core/      score (MIDI → notes), clip range, seeded random, stage geometry   no page, no canvas
   looks/
     tiles/   params.ts · plan.ts · canvas2d.ts
-    ripple/  params.ts · plan.ts · webgpu.ts · ripple.wgsl
-    specimen/  the same, plus recognize.ts (finds the shapes) · study.ts, worker.ts (run it) · marks.ts (gizmos)
-    webgpu.ts  what the WebGPU looks share
+    specimen/  params.ts · plan.ts · webgpu.ts · specimen.wgsl · marks.ts (gizmos)
+               recognize.ts, raster.ts (find the shapes) · study.ts, worker.ts (run that)
+    webgpu.ts  helpers for any WebGPU look
     index.ts the list of looks
   overlays/  notes strip (works over any look)
   render/    compositor, WebGPU device and shared helpers
@@ -123,7 +123,7 @@ Measured on an M2 in headless Chrome 159 with the tiles look: a 45 s reel export
 1,350 frames. Decoded frames match the preview at the same moment, and the sound is aligned to the
 sample. The sound track ends about 30 ms after the picture, because AAC is written in fixed-size blocks.
 
-The video bitrate is capped at 32 Mbps. Ripple uses all of it (about 185 MB for 45 s) and is visibly sharper
+The video bitrate is capped at 32 Mbps. A look that moves every pixel uses all of it (about 185 MB for 45 s) and is visibly sharper
 than at 16 Mbps; tiles stay around 11 Mbps (about 60 MB).
 
 ### WebGPU
@@ -195,7 +195,7 @@ Export comes before WebGPU because heavier looks are what real-time recording ha
 ## Adding a look
 
 1. Make a folder in `src/looks/` with its settings (`params.ts`), its `plan` and its renderer. Copy `tiles`
-   to start from Canvas 2D, or `ripple` for WebGPU.
+   to start from Canvas 2D, or `specimen` for WebGPU.
 2. Export the look from the folder's `index.ts` and add it to the list in `src/looks/index.ts`.
 
 The picker, the settings panel, saved settings, preview and export then work without further changes.

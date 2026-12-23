@@ -8,7 +8,7 @@ import { boxBlur, signedDistance } from './raster.ts';
 import type { Shape } from './recognize.ts';
 import code from './specimen.wgsl?raw';
 
-const SETTINGS_BYTES = 128, COPY_FLOATS = 16, SHAPE_FLOATS = 6; // structs in the shader
+const SETTINGS_BYTES = 112, COPY_FLOATS = 16, SHAPE_FLOATS = 6; // structs in the shader
 const COPY_VERTICES = 6 * 32 * 32;
 const RING_LIFE = 1.8; // seconds; also in the shader
 const MAX_MARKS = 16384;
@@ -22,11 +22,11 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
 
   const module = device.createShaderModule({ code });
   const visibility = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
-  const list = { visibility, buffer: { type: 'read-only-storage' as const } }, picture = { visibility, texture: {} }, sampling = { visibility, sampler: {} };
+  const list = { visibility, buffer: { type: 'read-only-storage' as const } }, picture = { visibility, texture: {} };
   const groupLayout = device.createBindGroupLayout({
     entries: [
       { visibility, buffer: {} }, list, list, list,
-      picture, { visibility, texture: { viewDimension: '2d-array' as const } }, picture, sampling, sampling,
+      picture, { visibility, texture: { viewDimension: '2d-array' as const } }, picture, { visibility, sampler: {} },
     ].map((entry, binding) => ({ binding, ...entry })),
   });
   const layout = device.createPipelineLayout({ bindGroupLayouts: [groupLayout] });
@@ -39,11 +39,7 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
   const [back, copy, mark] = await Promise.all([pipeline('back'), pipeline('copy', blend), pipeline('mark', blend)]);
 
   const texture = await uploadPhoto(device, photo), letters = uploadLetters(device);
-  const mirrored = device.createSampler({
-    addressModeU: 'mirror-repeat', addressModeV: 'mirror-repeat',
-    magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4,
-  });
-  const clamped = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4 });
   const storage = (floats: number) =>
     device.createBuffer({ size: 4 * floats, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const settingsBuffer = device.createBuffer({ size: SETTINGS_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -95,7 +91,7 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
       layout: groupLayout,
       entries: [
         settingsBuffer, copiesBuffer, shapesBuffer, marksBuffer,
-        texture.createView(), distances!.createView({ dimension: '2d-array' }), letters.createView(), mirrored, clamped,
+        texture.createView(), distances!.createView({ dimension: '2d-array' }), letters.createView(), sampler,
       ].map((resource, binding) => ({ binding, resource })),
     });
     plan = next;
@@ -117,17 +113,11 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
         pulse = Math.max(pulse, vel * Math.exp(-3 * (t - struck)));
       }
 
-      const P = stage.photo, far = 1e6, mirror = params.around === 'mirror';
-      floats.set([P.x, P.y, P.w, P.h], 0);
-      // where the photo reaches the edge of the reel, or is mirrored, there is no background to show
-      floats.set([
-        mirror || P.x <= 0 ? -far : P.x, mirror || P.y <= 0 ? -far : P.y,
-        mirror || P.x + P.w >= stage.width ? far : P.x + P.w, mirror || P.y + P.h >= stage.height ? far : P.y + P.h,
-      ], 4);
-      floats.set([...rgb(stage.background), 1, ...rgb(params.lines), 1], 8);
-      floats.set([t, start, params.warp, params.warpSpeed, params.travel, pulse, params.shadow, params.dim], 16);
-      floats.set([params.outline, params.rings, params.mesh, params.life], 24);
-      ints.set([WARPS.indexOf(params.warpKind), firstRing, end, shapes.length], 28);
+      const P = stage.photo;
+      floats.set([P.x, P.y, P.w, P.h, ...rgb(stage.background), 1, ...rgb(params.lines), 1], 0);
+      floats.set([t, start, params.warp, params.warpSpeed, params.travel, pulse, params.shadow, params.dim], 12);
+      floats.set([params.outline, params.rings, params.mesh, params.life], 20);
+      ints.set([WARPS.indexOf(params.warpKind), firstRing, end, shapes.length], 24);
       device.queue.writeBuffer(settingsBuffer, 0, settings);
       marks.build(plan!, outlines, copies.slice(first, end), t, params);
       if (marks.count) device.queue.writeBuffer(marksBuffer, 0, marks.data, 0, marks.count * FLOATS_PER_MARK);
