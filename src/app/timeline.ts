@@ -3,6 +3,8 @@ import { clamp } from '../core/math.ts';
 import type { Note } from '../core/midi.ts';
 import { fmtTime } from './dom.ts';
 
+const IG_MAX = 180; // Instagram reel max length (s)
+
 interface Hooks {
   duration(): number;
   clip(): Clip;
@@ -61,7 +63,8 @@ export function createTimeline(canvas: HTMLCanvasElement, hooks: Hooks) {
     ctx.fillStyle = '#ffffff';                        // edge grips
     for (const x of [xa, xb]) ctx.fillRect(x - 2 * d, H / 2 - 12 * d, 4 * d, 24 * d);
     ctx.font = `${11 * d}px ui-sans-serif, system-ui, sans-serif`; ctx.textBaseline = 'top';
-    const label = `${fmtTime(a)} – ${fmtTime(b)} · ${Math.round(b - a)}s`;
+    const label = `${fmtTime(a)} – ${fmtTime(b)} · ${Math.round(b - a)}s`
+      + (b - a > IG_MAX ? ` · Instagram reels max out at ${fmtTime(IG_MAX)}` : '');
     const lw = ctx.measureText(label).width + 10 * d, lx = clamp(xa + 4 * d, 0, W - lw);
     ctx.fillStyle = 'rgba(18,18,18,.85)'; ctx.fillRect(lx, 4 * d, lw, 16 * d);
     ctx.fillStyle = '#e9e6df'; ctx.fillText(label, lx + 5 * d, 6.5 * d);

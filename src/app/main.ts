@@ -1,4 +1,4 @@
-import { clipOf, timingParams } from '../core/clip.ts';
+import { clipOf } from '../core/clip.ts';
 import { clamp } from '../core/math.ts';
 import { parseMidi, type Note } from '../core/midi.ts';
 import type { ParamSpec } from '../core/params.ts';
@@ -9,14 +9,12 @@ import type { AnyLook } from '../looks/look.ts';
 import { Reel, type ReelSettings } from '../render/reel.ts';
 import { $, el, fmtTime } from './dom.ts';
 import { createLibrary, KINDS, type Kind, type SourceNames } from './library.ts';
-import { buildControls, type Controls } from './panel.ts';
+import { buildControls } from './panel.ts';
 import { createPlayer } from './player.ts';
 import { createSaveFile, type Save } from './savefile.ts';
 import { loadSettings, lookOf, resetSettings, saveSettings } from './settings.ts';
 import { describeReel, showStatus } from './status.ts';
 import { createTimeline, readPeaks } from './timeline.ts';
-
-const IG_MAX = 180; // Instagram reel max length (s)
 
 const settings = loadSettings();
 const player = createPlayer();
@@ -32,8 +30,6 @@ const sources: SourceNames = {};
 let exporting: AbortController | null = null;
 
 const clip = () => clipOf(settings.timing, player.duration);
-/** The notes in song seconds, MIDI offset applied. */
-const songNotes = () => midi.map(n => ({ ...n, t: n.t + settings.timing.midiOffset }));
 const reelSettings = (): ReelSettings => ({ frame: settings.frame, look: settings.looks[settings.look] });
 
 // ---------- look and photo ----------
@@ -70,12 +66,10 @@ function keepSettings() {
 /** Brings everything up to date after a change of file or setting. */
 function refresh() {
   keepSettings();
-  showClipInfo();
-  const notes = songNotes();
-  timeline.setNotes(notes);
+  timeline.setNotes(midi);
   if (!photo || !midi.length || !player.duration) return;
   if (!playing) t = clamp(t, clip().start, clip().end);
-  reel.update(notes, clip(), reelSettings());
+  reel.update(midi, clip(), reelSettings());
   showFrameInfo();
 }
 let refreshQueued = false;
@@ -118,18 +112,10 @@ function showFrameInfo() {
   $('frameInfo').textContent = `Photo ${P.w}×${P.h}px` + (P.w < width ? ` (scaled from ${width}×${height})` : '')
     + ` · border ${P.x}px sides, ${P.y}px top/bottom.`;
 }
-function showClipInfo() {
-  const { start, end } = clip(), len = end - start;
-  $('clipInfo').replaceChildren(len > IG_MAX
-    ? el('span', { className: 'warn', textContent: `Clip is ${fmtTime(len)} — Instagram reels max out at ${fmtTime(IG_MAX)}.` })
-    : `Reel plays ${fmtTime(start)} → ${fmtTime(end)} of the song. Drag the window under the preview to move it.`);
-}
 
 // ---------- settings panel ----------
-let timingControls: Controls;
 function showControls() {
   buildControls($('frameParams'), 'frame', frameParams, settings.frame, onSetting);
-  timingControls = buildControls($('timingParams'), 'timing', timingParams, settings.timing, onSetting);
   showLookControls();
 }
 const lookPicker = $<HTMLSelectElement>('look');
@@ -162,7 +148,6 @@ function setClip(start: number, length?: number) {
   start = clamp(start, 0, dur - length);
   settings.timing.length = +length.toFixed(2); settings.timing.start = +start.toFixed(2);
   t = start + clamp(t - now.start, 0, length);
-  timingControls.sync();
   refreshSoon();
 }
 const timeline = createTimeline($<HTMLCanvasElement>('wave'), {
@@ -197,7 +182,7 @@ async function startExport() {
   progress(0);
   try {
     const video = await exportMp4(
-      { look: lookOf(settings), photo, notes: songNotes(), clip: clip(), settings: reelSettings(), song }, progress, exporting.signal);
+      { look: lookOf(settings), photo, notes: midi, clip: clip(), settings: reelSettings(), song }, progress, exporting.signal);
     const name = `reel-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.mp4`;
     const href = URL.createObjectURL(video);
     el('a', { href, download: name }).click();
@@ -267,7 +252,6 @@ function showMissing() {
   const missing = [!photo && 'an image', !song && 'an audio file', !midi.length && 'a MIDI file'].filter(Boolean);
   if (missing.length) showStatus(`Pick ${missing.join(', ')} with Change, or drop files on the page.`, { warn: true });
 }
-showClipInfo();
 requestAnimationFrame(tick);
 await library.reopenLast();
 await saveFile.start();

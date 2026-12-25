@@ -4,10 +4,10 @@ import { number, type Values } from './params.ts';
 /** The part of the song the reel plays, in song seconds. */
 export interface Clip { start: number; end: number }
 
+/** Set by dragging the clip window of the timeline; not in the settings panel. */
 export const timingParams = {
   start: number('Clip start (s)', { min: 0, step: 0.1, default: 0 }),
   length: number('Length (s)', { min: 1, step: 1, default: 45 }),
-  midiOffset: number('MIDI offset (s)', { step: 0.01, default: 0 }),
 };
 export type Timing = Values<typeof timingParams>;
 

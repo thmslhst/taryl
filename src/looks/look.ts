@@ -8,7 +8,7 @@ import type { Stage } from '../core/stage.ts';
 // Looks never touch the page, the audio player or the saved settings.
 
 export interface PlanInput<Study = unknown> {
-  /** every note of the song, sorted, in song seconds (MIDI offset already applied) */
+  /** every note of the song, sorted, in song seconds */
   notes: Note[];
   clip: Clip;
   stage: Stage;

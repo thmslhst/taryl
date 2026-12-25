@@ -35,8 +35,8 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 1. **Sources**: pick an image, an audio file and a MIDI file. Drop files anywhere on the page, or
    use *Browse imported files → Import from computer…*, to copy them into `imported/`.
 2. **Frame**: margin and background color around the photo.
-3. **Timing**: where the clip starts in the audio, how long it lasts, and an offset to line the
-   MIDI up with the audio.
+3. **Clip**: drag the window on the waveform to choose which part of the song the reel plays, and its edges
+   to change the length.
 4. **Look**: how the music changes the picture.
    - **Shape**: Taryl starts with the clearest shape it found (a stone, a patch of moss, a hole). Click another
      in the preview to use it, or go through them with *Shape*; click again where several overlap. With more

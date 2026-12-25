@@ -1,20 +1,14 @@
 import { parseValue, type ParamSpec, type ParamSpecs, type Values } from '../core/params.ts';
 import { el } from './dom.ts';
 
-export interface Controls {
-  /** Shows the current values, after they were changed from elsewhere. */
-  sync(): void;
-}
-
 /**
  * Fills `box` with one row per setting. A control writes straight into `values`, then calls
  * `onChange` with the setting it belongs to.
  */
 export function buildControls<S extends ParamSpecs>(
   box: HTMLElement, name: string, specs: S, values: Values<S>, onChange: (spec: ParamSpec) => void,
-): Controls {
+) {
   const store = values as Record<string, number | string>;
-  const syncs: (() => void)[] = [];
 
   const rows = Object.entries(specs).map(([key, spec]) => {
     const id = `${name}-${key}`;
@@ -31,7 +25,7 @@ export function buildControls<S extends ParamSpecs>(
     };
     input.addEventListener('input', () => set(input.value));
     input.addEventListener('change', sync);
-    syncs.push(sync); sync();
+    sync();
 
     const label = el('label', { htmlFor: id, textContent: spec.label });
     if (spec.kind === 'range') return el('div', { className: 'row' }, label, input, readout);
@@ -42,7 +36,6 @@ export function buildControls<S extends ParamSpecs>(
   });
 
   box.replaceChildren(...rows);
-  return { sync: () => syncs.forEach(s => s()) };
 }
 
 function createInput(spec: ParamSpec, id: string): HTMLInputElement | HTMLSelectElement {
