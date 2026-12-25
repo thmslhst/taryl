@@ -14,7 +14,6 @@ export interface Copy {
   from: Pose; to: Pose;
   /** 0 to 1 */
   vel: number;
-  pitch: number;
   /** which of the plan's shapes it is a copy of */
   shape: number;
   /** makes each copy warp in its own way */
@@ -35,8 +34,8 @@ export interface SpecimenPlan {
   start: number;
   /** the shapes that get copied; empty if nothing stands out in the photo */
   shapes: Placed[];
-  /** the rest of what was recognized */
-  others: Shape[];
+  /** how many shapes were recognized in all */
+  found: number;
   /** one per note of the clip, in order */
   copies: Copy[];
   /** size of the masks */
@@ -50,7 +49,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the angle between two seeds of a
 export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, params: SpecimenParams): SpecimenPlan {
   const { shapes: found, width, height } = study, used = choose(found, params);
   const shapes = used.map(shape => place(shape, stage.photo));
-  const result: SpecimenPlan = { start: clip.start, shapes, others: found.filter(s => !used.includes(s)), copies: [], width, height };
+  const result: SpecimenPlan = { start: clip.start, shapes, found: found.length, copies: [], width, height };
   if (!shapes.length) return result;
 
   const played = notes.filter(n => n.t >= clip.start && n.t <= clip.end);
@@ -72,7 +71,7 @@ export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, param
     const from = params.layout === 'vine' && last ? { ...last } : home;
     if (params.layout === 'vine' && last) from.scale *= 0.2;
     last = to;
-    return { t: n.t, end: n.t + params.life, from, to, vel, pitch: n.pitch, shape, phase: rng() * 2 * Math.PI };
+    return { t: n.t, end: n.t + params.life, from, to, vel, shape, phase: rng() * 2 * Math.PI };
   });
   return result;
 }
@@ -176,11 +175,11 @@ function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, sour
   };
 }
 
-export function describe({ shapes, others, copies }: SpecimenPlan, t: number): string {
+export function describe({ shapes, found, copies }: SpecimenPlan, t: number): string {
   if (!shapes.length) return 'No shape stands out in this photo';
   const made = copies.filter(c => c.t <= t).length, area = shapes.reduce((s, p) => s + p.shape.area, 0);
   return `${made} / ${copies.length} notes · copying ${(area * 100).toFixed(1)}% of the photo · `
-    + `${shapes.length + others.length} shapes found, click one to use it`;
+    + `${found} shapes found, click one to use it`;
 }
 
 /** A click on a recognized shape uses that one; clicking again goes through those under the pointer. */

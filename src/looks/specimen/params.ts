@@ -22,13 +22,13 @@ export const specimenParams = {
   warpSpeed: range('Warp speed', { min: 0, max: 3, step: 0.1, default: 1, format: v => `${v.toFixed(1)}×`, live: true }),
 
   shadow: range('Shadow', { min: 0, max: 1, step: 0.05, default: 0.5, format: decimals, live: true }),
+  original: select('Original image', { options: {
+    shown: 'Shown', shape: 'Only the shape', hidden: 'Hidden',
+  }, default: 'shown', live: true }),
   dim: range('Dim photo', { min: 0, max: 1, step: 0.05, default: 0.45, format: decimals, live: true }),
 
   outline: range('Outline', { min: 0, max: 1, step: 0.05, default: 0.9, format: decimals, live: true }),
-  rings: range('Contour rings', { min: 0, max: 1, step: 0.05, default: 0.6, format: decimals, live: true }),
   mesh: range('Warp mesh', { min: 0, max: 1, step: 0.05, default: 0.5, format: decimals, live: true }),
-  marks: range('Links, labels', { min: 0, max: 1, step: 0.05, default: 0.8, format: decimals, live: true }),
-  others: range('Other shapes', { min: 0, max: 1, step: 0.05, default: 0.2, format: decimals, live: true }),
   lines: color('Line color', { default: '#ffffff', live: true }),
   seed: seed('Seed', { default: 7 }),
 };

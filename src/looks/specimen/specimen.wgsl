@@ -11,12 +11,10 @@ struct Settings {
   shadow: f32,
   dim: f32,
   outline: f32,
-  rings: f32,
   wire: f32,
   life: f32,
   warpKind: u32,
-  firstRing: u32,     // copies young enough to send a ring around their shape
-  endCopy: u32,
+  original: u32,      // the photo behind the copies: 0 shown, 1 only the shapes, 2 hidden
   shapeCount: u32,
 }
 struct Copy {
@@ -33,7 +31,7 @@ struct Shape {
   extent: vec2f,      // half its width and height
   radius: f32,        // the larger of the two
 }
-struct Mark { a: vec2f, b: vec2f, width: f32, alpha: f32, glyph: f32 } // a line from a to b, or a letter
+struct Mark { a: vec2f, b: vec2f, width: f32, alpha: f32 } // a line from a to b
 
 @group(0) @binding(0) var<uniform> s: Settings;
 @group(0) @binding(1) var<storage, read> copies: array<Copy>;
@@ -41,13 +39,11 @@ struct Mark { a: vec2f, b: vec2f, width: f32, alpha: f32, glyph: f32 } // a line
 @group(0) @binding(3) var<storage, read> marks: array<Mark>;
 @group(0) @binding(4) var photo: texture_2d<f32>;
 @group(0) @binding(5) var distances: texture_2d_array<f32>; // to each shape's edge, negative inside, 1 = the photo's width
-@group(0) @binding(6) var letters: texture_2d<f32>;
-@group(0) @binding(7) var smooth_sampler: sampler;
+@group(0) @binding(6) var smooth_sampler: sampler;
 
 const TAU = 6.2831853;
 const PAD = 0.24;       // room around a copy for its shadow, in shape radiuses
 const CELLS = 32u;      // a copy is a sheet of 32 × 32 cells that can be bent
-const RING_LIFE = 1.8;  // seconds; also in webgpu.ts
 
 fn photoAt(p: vec2f) -> vec2f { return (p - s.photo.xy) / s.photo.zw; }
 
@@ -60,7 +56,7 @@ fn photoEdge(p: vec2f) -> f32 {
 /** Lays a color over another; both have their alpha multiplied in. */
 fn over(top: vec4f, below: vec4f) -> vec4f { return top + below * (1 - top.a); }
 
-// ---------- the photo, with the rings around the shape ----------
+// ---------- the photo ----------
 @vertex fn backVertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   return vec4f(f32(i & 1u) * 4 - 1, f32(i >> 1u) * 4 - 1, 0, 1); // one triangle that covers everything
 }
@@ -83,19 +79,10 @@ fn distanceTo(p: vec2f, shape: u32) -> f32 {
   let dimmed = mix(color, gray, 0.55) * 0.5 * (1 - 0.35 * exp(-max(d, 0) / 36));
   color = mix(color, dimmed, s.dim * begun * smoothstep(-1.0, 3.0, d));
 
-  color = mix(s.background.rgb, color, clamp(0.5 - photoEdge(p), 0, 1));
-
-  // every note sends three thin lines outward that keep the shape of the outline
-  for (var i = s.firstRing; i < s.endCopy; i++) {
-    let c = copies[i];
-    let age = s.time - c.start;
-    let front = 150 * age * (1.3 - 0.35 * age / RING_LIFE) - distanceTo(p, c.shape);
-    let nearest = clamp(round(front / 15), 0, 2);
-    let line = 1 - smoothstep(0.5, 1.6, abs(front - 15 * nearest));
-    let fade = 1 - age / RING_LIFE;
-    color = mix(color, s.lines.rgb, line * s.rings * fade * fade * (0.3 + 0.7 * c.vel) * (1 - 0.3 * nearest));
-  }
-  return vec4f(color, 1);
+  var edge = photoEdge(p);
+  if (s.original == 1) { edge = max(edge, d); } // masked: the photo ends where the shapes do
+  let shown = select(clamp(0.5 - edge, 0, 1), 0, s.original == 2);
+  return vec4f(mix(s.background.rgb, color, shown), 1);
 }
 
 // ---------- the copies ----------
@@ -151,7 +138,7 @@ fn bend(at: vec2f, amount: f32, age: f32, phase: f32) -> vec2f {
   let age = s.time - c.start;
   let way = c.goal.xy - c.origin.xy;
   let ahead = 0.5 + 0.5 * clamp(dot(q, way / max(length(way), 1)), -1, 1);
-  let late = (0.1 + 0.6 * s.warp) * (1 - ahead);           // also in webgpu.ts, for the center
+  let late = (0.1 + 0.6 * s.warp) * (1 - ahead);
   let x = clamp((age / s.travel - late) / (1 - 0.5 * late), 0, 1);
   let arrived = 1 - pow(1 - x, 3);
 
@@ -200,27 +187,20 @@ fn noise(p: vec2f) -> f32 { // smooth, 0 to 1
   return over(vec4f(s.lines.rgb, 1) * stroke, color);
 }
 
-// ---------- lines and letters ----------
+// ---------- lines ----------
 struct MarkVertex {
   @builtin(position) pos: vec4f,
   @location(0) across: f32,    // pixels from the middle of the line
-  @location(1) letter: vec2f,  // pixel of the letters texture
-  @location(2) @interpolate(flat) id: u32,
+  @location(1) @interpolate(flat) id: u32,
 }
 
 @vertex fn markVertex(@builtin(vertex_index) i: u32, @builtin(instance_index) id: u32) -> MarkVertex {
   const CORNERS = array(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(0, 1), vec2f(1, 0), vec2f(1, 1));
   let m = marks[id]; let corner = CORNERS[i];
   var out: MarkVertex;
-  var p: vec2f;
-  if (m.glyph >= 0) { // a is its top left, b its size
-    p = m.a + corner * m.b;
-    out.letter = vec2f(m.glyph * m.b.x, 0) + corner * m.b;
-  } else {
-    let along = normalize(m.b - m.a + vec2f(1e-4, 0));
-    out.across = (corner.y * 2 - 1) * (m.width / 2 + 2);
-    p = mix(m.a, m.b, corner.x) + vec2f(-along.y, along.x) * out.across;
-  }
+  let along = normalize(m.b - m.a + vec2f(1e-4, 0));
+  out.across = (corner.y * 2 - 1) * (m.width / 2 + 2);
+  let p = mix(m.a, m.b, corner.x) + vec2f(-along.y, along.x) * out.across;
   out.pos = vec4f(p.x / 540 - 1, 1 - p.y / 960, 0, 1);
   out.id = id;
   return out;
@@ -228,10 +208,8 @@ struct MarkVertex {
 
 @fragment fn markFragment(v: MarkVertex) -> @location(0) vec4f {
   let m = marks[v.id];
-  let letter = textureLoad(letters, vec2u(v.letter), 0).rg; // the letter, and the shade around it
   let away = abs(v.across) - m.width / 2;
-  var ink = clamp(0.5 - away, 0, 1);
-  var shade = 0.3 * clamp(1 - away / 2, 0, 1); // keeps white lines visible on snow
-  if (m.glyph >= 0) { ink = letter.r; shade = 0.5 * letter.g; }
+  let ink = clamp(0.5 - away, 0, 1);
+  let shade = 0.3 * clamp(1 - away / 2, 0, 1); // keeps white lines visible on snow
   return over(vec4f(s.lines.rgb, 1) * ink, vec4f(0, 0, 0, shade)) * m.alpha;
 }

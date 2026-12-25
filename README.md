@@ -43,7 +43,9 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
      *Shapes used*, low notes copy the largest.
    - **Copies**: they grow along a vine steered by the melody, go around the shape, or fill a spiral, a grid or
      a random scatter. They stretch on their way and keep warping: flow, twist, melt or bloom.
-   - **Lines**: outline, contour rings, warp mesh, links and labels can each be faded out.
+   - **Original image**: show the whole photo behind the copies, only the shape, or none of it. What is masked
+     takes the background color from *Frame*.
+   - **Lines**: outline and warp mesh can each be faded out.
    - Change the seed for a different random layout.
 
    This needs WebGPU, which Chrome has.

@@ -1,7 +1,7 @@
 import { REEL, type Stage } from '../../core/stage.ts';
 import type { RenderEnv, Renderer } from '../look.ts';
 import { rgb, uploadPhoto } from '../webgpu.ts';
-import { createMarks, FLOATS_PER_MARK, GLYPH, GLYPHS } from './marks.ts';
+import { createMarks, FLOATS_PER_MARK } from './marks.ts';
 import type { SpecimenParams, specimenParams } from './params.ts';
 import type { SpecimenPlan } from './plan.ts';
 import { boxBlur, signedDistance } from './raster.ts';
@@ -10,9 +10,10 @@ import code from './specimen.wgsl?raw';
 
 const SETTINGS_BYTES = 112, COPY_FLOATS = 16, SHAPE_FLOATS = 6; // structs in the shader
 const COPY_VERTICES = 6 * 32 * 32;
-const RING_LIFE = 1.8; // seconds; also in the shader
+const PULSE_LIFE = 1.8; // seconds a note is felt by all copies
 const MAX_MARKS = 16384;
 const WARPS: SpecimenParams['warpKind'][] = ['flow', 'twist', 'melt', 'bloom'];
+const ORIGINALS: SpecimenParams['original'][] = ['shown', 'shape', 'hidden'];
 
 export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Renderer<typeof specimenParams, SpecimenPlan>> {
   const device = await gpu();
@@ -26,7 +27,7 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
   const groupLayout = device.createBindGroupLayout({
     entries: [
       { visibility, buffer: {} }, list, list, list,
-      picture, { visibility, texture: { viewDimension: '2d-array' as const } }, picture, { visibility, sampler: {} },
+      picture, { visibility, texture: { viewDimension: '2d-array' as const } }, { visibility, sampler: {} },
     ].map((entry, binding) => ({ binding, ...entry })),
   });
   const layout = device.createPipelineLayout({ bindGroupLayouts: [groupLayout] });
@@ -38,7 +39,7 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
   const blend = { color: layOver, alpha: layOver };
   const [back, copy, mark] = await Promise.all([pipeline('back'), pipeline('copy', blend), pipeline('mark', blend)]);
 
-  const texture = await uploadPhoto(device, photo), letters = uploadLetters(device);
+  const texture = await uploadPhoto(device, photo);
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4 });
   const storage = (floats: number) =>
     device.createBuffer({ size: 4 * floats, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -64,7 +65,7 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
   }
 
   function upload(next: SpecimenPlan) {
-    const { shapes, others, copies, width, height } = next, P = stage.photo;
+    const { shapes, copies, width, height } = next, P = stage.photo;
     copiesBuffer?.destroy(); shapesBuffer?.destroy();
     copiesBuffer = storage(COPY_FLOATS * Math.max(1, copies.length));
     const data = new ArrayBuffer(copiesBuffer.size), f = new Float32Array(data), u = new Uint32Array(data), stride = COPY_FLOATS;
@@ -85,13 +86,13 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
       shapes.forEach(({ shape }, layer) => device.queue.writeTexture(
         { texture: distances!, origin: [0, 0, layer] }, fieldOf(shape, width, height), { bytesPerRow: 2 * width }, [width, height]));
     }
-    outlines = [...shapes.map(s => s.shape), ...others].map(s => s.outline.map((v, i) => i % 2 ? P.y + v * P.h : P.x + v * P.w));
+    outlines = shapes.map(s => s.shape.outline.map((v, i) => i % 2 ? P.y + v * P.h : P.x + v * P.w));
 
     bindings = device.createBindGroup({
       layout: groupLayout,
       entries: [
         settingsBuffer, copiesBuffer, shapesBuffer, marksBuffer,
-        texture.createView(), distances!.createView({ dimension: '2d-array' }), letters.createView(), sampler,
+        texture.createView(), distances!.createView({ dimension: '2d-array' }), sampler,
       ].map((resource, binding) => ({ binding, resource })),
     });
     plan = next;
@@ -107,19 +108,18 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
       const { copies, shapes, start } = plan!;
       while (end < copies.length && copies[end].t <= t) end++;
       while (first < end && copies[first].end <= t) first++;
-      let firstRing = end, pulse = 0;
-      for (; firstRing > 0 && copies[firstRing - 1].t > t - RING_LIFE; firstRing--) {
-        const { t: struck, vel } = copies[firstRing - 1];
-        pulse = Math.max(pulse, vel * Math.exp(-3 * (t - struck)));
+      let pulse = 0;
+      for (let i = end - 1; i >= 0 && copies[i].t > t - PULSE_LIFE; i--) {
+        pulse = Math.max(pulse, copies[i].vel * Math.exp(-3 * (t - copies[i].t)));
       }
 
       const P = stage.photo;
       floats.set([P.x, P.y, P.w, P.h, ...rgb(stage.background), 1, ...rgb(params.lines), 1], 0);
       floats.set([t, start, params.warp, params.warpSpeed, params.travel, pulse, params.shadow, params.dim], 12);
-      floats.set([params.outline, params.rings, params.mesh, params.life], 20);
-      ints.set([WARPS.indexOf(params.warpKind), firstRing, end, shapes.length], 24);
+      floats.set([params.outline, params.mesh, params.life], 20);
+      ints.set([WARPS.indexOf(params.warpKind), ORIGINALS.indexOf(params.original), shapes.length], 23);
       device.queue.writeBuffer(settingsBuffer, 0, settings);
-      marks.build(plan!, outlines, copies.slice(first, end), t, params);
+      marks.build(plan!, outlines, t, params);
       if (marks.count) device.queue.writeBuffer(marksBuffer, 0, marks.data, 0, marks.count * FLOATS_PER_MARK);
 
       const encoder = device.createCommandEncoder();
@@ -134,31 +134,8 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
       device.queue.submit([encoder.finish()]);
     },
     dispose() {
-      for (const resource of [texture, letters, distances, settingsBuffer, marksBuffer, copiesBuffer, shapesBuffer]) resource?.destroy();
+      for (const resource of [texture, distances, settingsBuffer, marksBuffer, copiesBuffer, shapesBuffer]) resource?.destroy();
       ctx.unconfigure();
     },
   };
-}
-
-/** Every letter the labels use, side by side: red is the letter, green the same but thicker, for its shade. */
-function uploadLetters(device: GPUDevice): GPUTexture {
-  const width = GLYPH.width * GLYPHS.length, height = GLYPH.height;
-  const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.font = '600 24px ui-monospace, Menlo, monospace';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f00'; ctx.strokeStyle = '#0f0'; ctx.lineWidth = 5; ctx.lineJoin = 'round';
-  [...GLYPHS].forEach((c, i) => {
-    ctx.save();
-    ctx.beginPath(); ctx.rect(i * GLYPH.width, 0, GLYPH.width, height); ctx.clip();
-    for (const draw of ['strokeText', 'fillText'] as const) ctx[draw](c, (i + 0.5) * GLYPH.width, height / 2);
-    ctx.restore();
-  });
-  const texture = device.createTexture({
-    size: [width, height], format: 'rgba8unorm',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  device.queue.copyExternalImageToTexture({ source: ctx.canvas }, { texture }, [width, height]);
-  return texture;
 }

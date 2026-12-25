@@ -37,7 +37,7 @@ drawing happened later from that list. That split is now the rule.
 src/
   core/      score (MIDI → notes), clip range, seeded random, stage geometry   no page, no canvas
   looks/
-    specimen/  params.ts · plan.ts · webgpu.ts · specimen.wgsl · marks.ts (gizmos)
+    specimen/  params.ts · plan.ts · webgpu.ts · specimen.wgsl · marks.ts (outlines)
                recognize.ts, raster.ts (find the shapes) · study.ts, worker.ts (run that)
     webgpu.ts  helpers for any WebGPU look
     index.ts   the list of looks
@@ -145,8 +145,7 @@ or a strip of bark on bark, can be missed. A segmentation model (e.g. SAM) could
 without touching the rest.
 
 The copies are sheets of 32 × 32 cells bent in the vertex shader. Their outline comes from a distance map in the
-fragment shader, so it follows the warp. The movement of a copy's center is written twice, in `specimen.wgsl` and
-in `marks.ts`, because links and labels are placed on the CPU: change both together.
+fragment shader, so it follows the warp.
 
 Everything is a function of `t`, so seeking gives the same pixels as playing. On the six photos in `imported/`,
 a frame takes about 4 ms with the default settings and 13 ms with the heaviest ones.
