@@ -1,13 +1,11 @@
 struct Settings {
   photo: vec4f,       // where the photo would be, in reel pixels: x, y, width, height
   time: f32,
-  travel: f32,        // seconds from the shape's place in the photo to the copy's own
   life: f32,
 }
 struct Copy {
-  origin: vec3f,      // x, y, scale
+  pose: vec3f,        // x, y, scale
   start: f32,
-  goal: vec3f,
   end: f32,
   vel: f32,
   phase: f32,
@@ -46,9 +44,7 @@ struct CopyVertex {
   const CORNERS = array(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
   let c = copies[id]; let shape = shapes[c.shape];
   let q = CORNERS[i] * (shape.extent / shape.radius + PAD);
-  let arrived = 1 - pow(1 - clamp((s.time - c.start) / s.travel, 0, 1), 3); // fast at first, then slower
-  let pose = mix(c.origin, c.goal, arrived);
-  let p = pose.xy + q * pose.z * shape.radius;
+  let p = c.pose.xy + q * c.pose.z * shape.radius;
 
   var out: CopyVertex;
   out.pos = vec4f(p.x / 540 - 1, 1 - p.y / 960, 0, 1);

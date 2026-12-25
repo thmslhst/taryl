@@ -2,7 +2,7 @@
 
 Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
 It is made for close-ups of natural things: Taryl finds a shape that stands out in the photo, such as a
-stone or a patch of moss. Each MIDI note then sends out a copy of that shape, on a plain background: the photo
+stone or a patch of moss. Each MIDI note then adds a copy of that shape, on a plain background: the photo
 itself isn't shown.
 The result is exported frame by frame as an MP4.
 
@@ -43,7 +43,6 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
      through the others with *Shape*. With more *Shapes used*, low notes copy the largest.
    - **Copies**: they grow along a vine steered by the melody, go around the shape, or fill a spiral, a grid or
      a random scatter. At the end of their *Lifetime* they crumble away.
-   - Change the seed for a different random layout.
 
    This needs WebGPU, which Chrome has.
 5. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,

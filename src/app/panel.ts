@@ -2,11 +2,10 @@ import { parseValue, type ParamSpec, type ParamSpecs, type Values } from '../cor
 import { el } from './dom.ts';
 
 /**
- * Fills `box` with one row per setting. A control writes straight into `values`, then calls
- * `onChange` with the setting it belongs to.
+ * Fills `box` with one row per setting. A control writes straight into `values`, then calls `onChange`.
  */
 export function buildControls<S extends ParamSpecs>(
-  box: HTMLElement, name: string, specs: S, values: Values<S>, onChange: (spec: ParamSpec) => void,
+  box: HTMLElement, name: string, specs: S, values: Values<S>, onChange: () => void,
 ) {
   const store = values as Record<string, number | string>;
 
@@ -21,7 +20,7 @@ export function buildControls<S extends ParamSpecs>(
     const set = (raw: unknown) => {
       store[key] = parseValue(spec, raw);
       if (spec.kind === 'range') sync(); // not for number fields: it would fight with typing
-      onChange(spec);
+      onChange();
     };
     input.addEventListener('input', () => set(input.value));
     input.addEventListener('change', sync);
@@ -29,10 +28,7 @@ export function buildControls<S extends ParamSpecs>(
 
     const label = el('label', { htmlFor: id, textContent: spec.label });
     if (spec.kind === 'range') return el('div', { className: 'row' }, label, input, readout);
-    if (spec.kind !== 'seed') return el('div', { className: 'row two' }, label, input);
-    const reroll = el('button', { textContent: '↻', title: 'New random layout',
-      onclick: () => { set(Math.floor(Math.random() * 1e6)); sync(); } });
-    return el('div', { className: 'row two' }, label, el('div', { className: 'seed' }, input, reroll));
+    return el('div', { className: 'row two' }, label, input);
   });
 
   box.replaceChildren(...rows);
@@ -42,7 +38,7 @@ function createInput(spec: ParamSpec, id: string): HTMLInputElement | HTMLSelect
   if (spec.kind === 'select') {
     return el('select', { id }, ...Object.entries(spec.options).map(([value, textContent]) => el('option', { value, textContent })));
   }
-  const input = el('input', { id, type: spec.kind === 'seed' ? 'number' : spec.kind });
+  const input = el('input', { id, type: spec.kind });
   if (spec.kind === 'range' || spec.kind === 'number') {
     if (spec.min != null) input.min = String(spec.min);
     if (spec.kind === 'range') input.max = String(spec.max);

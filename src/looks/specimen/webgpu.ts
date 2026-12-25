@@ -7,7 +7,7 @@ import { boxBlur, signedDistance } from './raster.ts';
 import type { Shape } from './recognize.ts';
 import code from './specimen.wgsl?raw';
 
-const SETTINGS_FLOATS = 8, COPY_FLOATS = 12, SHAPE_FLOATS = 6; // structs in the shader
+const SETTINGS_FLOATS = 8, COPY_FLOATS = 8, SHAPE_FLOATS = 6; // structs in the shader
 
 export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Renderer<typeof specimenParams, SpecimenPlan>> {
   const device = await gpu();
@@ -59,9 +59,9 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
     copiesBuffer?.destroy(); shapesBuffer?.destroy();
     copiesBuffer = storage(COPY_FLOATS * Math.max(1, copies.length));
     const data = new ArrayBuffer(copiesBuffer.size), f = new Float32Array(data), u = new Uint32Array(data), stride = COPY_FLOATS;
-    copies.forEach(({ from, to, t, end, vel, phase, shape }, i) => {
-      f.set([from.x, from.y, from.scale, t, to.x, to.y, to.scale, end, vel, phase], i * stride);
-      u[i * stride + 10] = shape;
+    copies.forEach(({ pose, t, end, vel, phase, shape }, i) => {
+      f.set([pose.x, pose.y, pose.scale, t, end, vel, phase], i * stride);
+      u[i * stride + 7] = shape;
     });
     device.queue.writeBuffer(copiesBuffer, 0, data);
     shapesBuffer = storage(SHAPE_FLOATS * Math.max(1, shapes.length));
@@ -97,7 +97,7 @@ export async function createRenderer({ photo, gpu }: RenderEnv): Promise<Rendere
       const { copies } = plan!, P = stage.photo, [r, g, b] = rgb(stage.background);
       while (end < copies.length && copies[end].t <= t) end++;
       while (first < end && copies[first].end <= t) first++;
-      settings.set([P.x, P.y, P.w, P.h, t, params.travel, params.life]);
+      settings.set([P.x, P.y, P.w, P.h, t, params.life]);
       device.queue.writeBuffer(settingsBuffer, 0, settings);
 
       const encoder = device.createCommandEncoder();

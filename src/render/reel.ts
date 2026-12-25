@@ -51,14 +51,13 @@ export class Reel {
     if (!this.#look || !this.#photo) return;
     this.stage = buildStage(this.#photo, settings.frame);
     this.#plan = this.#look.plan({ notes, clip, stage: this.stage, study: this.#study }, settings.look);
-    this.restart(settings);
+    this.#settings = settings;
+    this.#restart();
   }
 
-  /** Starts the picture over with the same plan: enough after a change to a `live` setting. */
-  restart(settings: ReelSettings) {
-    this.#settings = settings;
-    if (!this.stage) return;
-    this.#renderer!.reset(this.#plan, this.stage, settings.look);
+  /** Starts the picture over with the same plan. */
+  #restart() {
+    this.#renderer!.reset(this.#plan, this.stage!, this.#settings!.look);
     this.#lastT = -Infinity;
   }
 
@@ -66,10 +65,10 @@ export class Reel {
   draw(t: number) {
     if (!this.stage) return;
     if (this.lost) throw new Error('The graphics device was reset');
-    const settings = this.#settings!, renderer = this.#renderer!;
-    if (t < this.#lastT) this.restart(settings);
+    if (t < this.#lastT) this.#restart();
     this.#lastT = t;
-    renderer.frame(t, settings.look);
+    const renderer = this.#renderer!;
+    renderer.frame(t, this.#settings!.look);
     this.#ctx.drawImage(renderer.canvas, 0, 0);
   }
 

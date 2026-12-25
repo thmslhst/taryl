@@ -1,7 +1,6 @@
 import { clipOf } from '../core/clip.ts';
 import { clamp } from '../core/math.ts';
 import { parseMidi, type Note } from '../core/midi.ts';
-import type { ParamSpec } from '../core/params.ts';
 import { frameParams } from '../core/stage.ts';
 import { exportMp4 } from '../export/mp4.ts';
 import { looks } from '../looks/index.ts';
@@ -59,13 +58,10 @@ async function show(change: Partial<typeof wanted>): Promise<void> {
 }
 
 // ---------- drawing ----------
-function keepSettings() {
-  saveSettings(settings);
-  saveFile.changed();
-}
 /** Brings everything up to date after a change of file or setting. */
 function refresh() {
-  keepSettings();
+  saveSettings(settings);
+  saveFile.changed();
   timeline.setNotes(midi);
   if (!photo || !midi.length || !player.duration) return;
   if (!playing) t = clamp(t, clip().start, clip().end);
@@ -76,11 +72,6 @@ function refreshSoon() {
   if (refreshQueued) return;
   refreshQueued = true;
   requestAnimationFrame(() => { refreshQueued = false; refresh(); });
-}
-function onSetting(spec: ParamSpec) {
-  if (!spec.live) return refresh();
-  keepSettings();
-  reel.restart(reelSettings());
 }
 
 function tick() {
@@ -109,7 +100,7 @@ function showTime() {
 
 // ---------- settings panel ----------
 function showControls() {
-  buildControls($('frameParams'), 'frame', frameParams, settings.frame, onSetting);
+  buildControls($('frameParams'), 'frame', frameParams, settings.frame, refresh);
   showLookControls();
 }
 const lookPicker = $<HTMLSelectElement>('look');
@@ -120,7 +111,7 @@ lookPicker.onchange = () => show({ look: looks.find(l => l.id === lookPicker.val
 function showLookControls() {
   const look = lookOf(settings);
   lookPicker.value = look.id;
-  buildControls($('lookParams'), look.id, look.params, settings.looks[look.id], onSetting);
+  buildControls($('lookParams'), look.id, look.params, settings.looks[look.id], refresh);
 }
 showControls();
 $('resetSettings').onclick = () => { resetSettings(); location.reload(); };

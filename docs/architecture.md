@@ -63,7 +63,7 @@ interface Look<Params, Plan, Study> {
   id: string; name: string;
   params: ParamSpecs<Params>;                      // the panel is generated from this
   study?(photo: ImageBitmap): Promise<Study>;      // what the plan needs to know about the photo
-  plan(input: PlanInput, params: Params): Plan;    // same input + seed = same plan
+  plan(input: PlanInput, params: Params): Plan;    // same input and params = same plan
   describe?(plan: Plan, t: number): string;        // the line under the preview
   createRenderer(env: RenderEnv): Promise<Renderer<Params, Plan>>;
 }
@@ -102,10 +102,10 @@ declared once and gives the control, label, default and saved value (timing has 
 set by dragging the clip window of the timeline):
 
 ```ts
-travel: range('Travel time', { min: 0.1, max: 3, step: 0.1, default: 1.1, live: true })
+life: range('Lifetime', { min: 0.5, max: 20, step: 0.5, default: 6 })
 ```
 
-`live: true` means a change only redraws; other changes rebuild the plan. The frame and timing in
+Any change rebuilds the plan. The frame and timing in
 `taryl:settings:v1` are migrated. With a single look, the picker is hidden.
 
 A save file (`src/app/savefile.ts`) is JSON with those same settings, read with the same checks as the ones in the
@@ -144,7 +144,7 @@ or a strip of bark on bark, can be missed. A segmentation model (e.g. SAM) could
 without touching the rest.
 
 Each copy is a rectangle, cut to the shape with a distance map in the fragment shader. The photo is only a source:
-the picture never shows it, but the shape's place in it is where the copies come from.
+the picture never shows it, but the layouts start from the shape's place in it.
 
 Everything is a function of `t`, so seeking gives the same pixels as playing.
 

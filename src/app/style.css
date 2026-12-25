@@ -14,7 +14,6 @@ h2 { margin: 20px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .1em
 .row { display: grid; grid-template-columns: 92px 1fr 46px; align-items: center; gap: 8px; margin: 7px 0; }
 .row > span:last-child { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .row.two { grid-template-columns: 92px 1fr; }
-.seed { display: flex; gap: 6px; }
 input[type=range] { width: 100%; accent-color: var(--accent); }
 input[type=number], select { width: 100%; background: #111; color: var(--fg); border: 1px solid var(--line);
   border-radius: 4px; padding: 4px 6px; font: inherit; }

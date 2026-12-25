@@ -1,4 +1,4 @@
-import { range, seed, select, type Values } from '../../core/params.ts';
+import { range, select, type Values } from '../../core/params.ts';
 import { MAX_SHAPES } from './recognize.ts';
 
 const decimals = (v: number) => v.toFixed(2), seconds = (v: number) => `${v.toFixed(1)}s`;
@@ -14,7 +14,5 @@ export const specimenParams = {
   size: range('Copy size', { min: 4, max: 80, step: 1, default: 26, format: v => `${v}%` }),
   velSize: range('Vel → size', { min: 0, max: 1, step: 0.05, default: 0.5, format: decimals }),
   life: range('Lifetime', { min: 0.5, max: 20, step: 0.5, default: 6, format: seconds }),
-  travel: range('Travel time', { min: 0.1, max: 3, step: 0.1, default: 1.1, format: seconds, live: true }),
-  seed: seed('Seed', { default: 7 }),
 };
 export type SpecimenParams = Values<typeof specimenParams>;

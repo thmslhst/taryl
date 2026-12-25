@@ -40,7 +40,7 @@ export interface Look<S extends ParamSpecs, Plan, Study = unknown> {
   params: S;
   /** Looks at the photo itself, before the first plan. Asked for at every load: keep the result per photo. */
   study?(photo: ImageBitmap): Promise<Study>;
-  /** Same input and settings, same plan: anything random must come from a seed setting. */
+  /** Same input and settings, same plan: anything random must come from `seededRandom`. */
   plan(input: PlanInput<Study>, params: Values<S>): Plan;
   /** One line about the plan at `t`, shown under the preview. */
   describe?(plan: Plan, t: number): string;
