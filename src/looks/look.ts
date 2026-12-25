@@ -42,8 +42,6 @@ export interface Look<S extends ParamSpecs, Plan, Study = unknown> {
   study?(photo: ImageBitmap): Promise<Study>;
   /** Same input and settings, same plan: anything random must come from a seed setting. */
   plan(input: PlanInput<Study>, params: Values<S>): Plan;
-  /** The settings to change when the picture is clicked at a point, in reel pixels; null for none. */
-  pick?(input: PlanInput<Study>, params: Values<S>, point: { x: number; y: number }): Partial<Values<S>> | null;
   /** One line about the plan at `t`, shown under the preview. */
   describe?(plan: Plan, t: number): string;
   createRenderer(env: RenderEnv): Promise<Renderer<S, Plan>>;

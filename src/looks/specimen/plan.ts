@@ -5,8 +5,8 @@ import type { PlanInput } from '../look.ts';
 import type { SpecimenParams } from './params.ts';
 import type { Recognized, Shape } from './recognize.ts';
 
-/** Where a copy is, how big compared with the shape in the photo, and how far it's turned (radians). */
-export interface Pose { x: number; y: number; scale: number; angle: number }
+/** Where a copy is, and how big compared with the shape in the photo. */
+export interface Pose { x: number; y: number; scale: number }
 
 export interface Copy {
   /** when it leaves and when it's gone, in song seconds */
@@ -16,11 +16,11 @@ export interface Copy {
   vel: number;
   /** which of the plan's shapes it is a copy of */
   shape: number;
-  /** makes each copy warp in its own way */
+  /** makes each copy fall apart in its own way */
   phase: number;
 }
 
-/** A shape as it sits in the reel, in reel pixels. */
+/** A shape where it would be if the photo filled the reel, in reel pixels. The photo itself isn't shown. */
 export interface Placed {
   shape: Shape;
   x: number; y: number;
@@ -31,7 +31,6 @@ export interface Placed {
 }
 
 export interface SpecimenPlan {
-  start: number;
   /** the shapes that get copied; empty if nothing stands out in the photo */
   shapes: Placed[];
   /** how many shapes were recognized in all */
@@ -42,14 +41,12 @@ export interface SpecimenPlan {
   width: number; height: number;
 }
 
-/** The same direction, from -π to π: copies never spin more than half a turn on their way. */
-const halfTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the angle between two seeds of a sunflower
 
 export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, params: SpecimenParams): SpecimenPlan {
   const { shapes: found, width, height } = study, used = choose(found, params);
   const shapes = used.map(shape => place(shape, stage.photo));
-  const result: SpecimenPlan = { start: clip.start, shapes, found: found.length, copies: [], width, height };
+  const result: SpecimenPlan = { shapes, found: found.length, copies: [], width, height };
   if (!shapes.length) return result;
 
   const played = notes.filter(n => n.t >= clip.start && n.t <= clip.end);
@@ -65,9 +62,9 @@ export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, param
     const shape = bySize[Math.min(shapes.length - 1, Math.floor(high * shapes.length))], source = shapes[shape];
     const vel = n.vel / 127, strength = 1 + params.velSize * (vel - 0.5) * 1.6;
     const spot = next(i, n.pitch, high);
-    const to: Pose = { x: spot.x, y: spot.y, scale: size * strength * spot.scale / (2 * source.radius), angle: params.turn * halfTurn(spot.angle) };
-    const home: Pose = { x: source.x, y: source.y, scale: 1, angle: 0 };
-    // on a vine a copy grows out of the one before it; otherwise it peels off the photo
+    const to: Pose = { x: spot.x, y: spot.y, scale: size * strength * spot.scale / (2 * source.radius) };
+    const home: Pose = { x: source.x, y: source.y, scale: 1 };
+    // on a vine a copy grows out of the one before it; otherwise it comes from the shape's place in the photo
     const from = params.layout === 'vine' && last ? { ...last } : home;
     if (params.layout === 'vine' && last) from.scale *= 0.2;
     last = to;
@@ -104,8 +101,8 @@ function place(shape: Shape, photo: Rect): Placed {
 const areaOf = ({ width, height }: Stage, inset: number) => ({ x0: inset, y0: inset, x1: width - inset, y1: height - inset });
 type Area = ReturnType<typeof areaOf>;
 
-/** Where the copies go, one after the other. `scale` and `angle` are for a copy at full `turn`. */
-type Layout = (i: number, pitch: number, high: number) => { x: number; y: number; scale: number; angle: number };
+/** Where the copies go, one after the other. */
+type Layout = (i: number, pitch: number, high: number) => Pose;
 
 function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, source: Placed, size: number, rng: () => number): Layout {
   const w = area.x1 - area.x0, h = area.y1 - area.y0;
@@ -123,7 +120,7 @@ function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, sour
     return (_, pitch, high) => {
       const ring = hits.get(pitch) ?? 0, angle = 2 * Math.PI * high * 0.97 - Math.PI / 2 + ring * 0.09;
       hits.set(pitch, ring + 1);
-      return { ...toward(angle, Math.min(1, (0.55 + 0.22 * (ring % 3)) * spread)), scale: 0.8 + 0.2 * (ring % 3), angle: angle + Math.PI / 2 };
+      return { ...toward(angle, Math.min(1, (0.55 + 0.22 * (ring % 3)) * spread)), scale: 0.8 + 0.2 * (ring % 3) };
     };
   }
   if (layout === 'spiral') {
@@ -131,7 +128,7 @@ function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, sour
     return i => {
       const part = Math.sqrt(0.15 + 0.85 * (i % turnLength) / turnLength); // the middle stays free for the shape
       const angle = i * GOLDEN + seed;
-      return { ...toward(angle, Math.min(1, part * spread)), scale: 0.45 + 0.75 * part, angle: angle + Math.PI / 2 };
+      return { ...toward(angle, Math.min(1, part * spread)), scale: 0.45 + 0.75 * part };
     };
   }
   if (layout === 'grid') { // honeycomb, filled in random order
@@ -140,7 +137,7 @@ function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, sour
       const c = i % cols, r = Math.floor(i / cols), shift = r % 2 && cols > 1 ? 0.5 : 0;
       return { x: (area.x0 + area.x1) / 2 + (c + shift - (cols - 1) / 2 - 0.25) * step, y: (area.y0 + area.y1) / 2 + (r - (rows - 1) / 2) * step * 0.87, order: rng() };
     }).sort((a, b) => a.order - b.order);
-    return i => ({ ...cells[i % cells.length], scale: 1, angle: Math.round(rng() * 6) * Math.PI / 3 });
+    return i => ({ ...cells[i % cells.length], scale: 1 });
   }
   if (layout === 'scatter') { // higher notes land higher, each as far as it can from the latest ones
     const recent: { x: number; y: number }[] = [];
@@ -154,7 +151,7 @@ function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, sour
       }
       recent.push(best);
       if (recent.length > 12) recent.shift();
-      return { ...best, scale: 0.75 + 0.5 * rng(), angle: (rng() * 2 - 1) * Math.PI };
+      return { ...best, scale: 0.75 + 0.5 * rng() };
     };
   }
   // vine: each step turns with the melody, left when it goes up and right when it goes down
@@ -171,25 +168,12 @@ function createLayout({ layout, spread, seed }: SpecimenParams, area: Area, sour
       heading += Math.sign(Math.sin(inward - heading) || 1) * 0.3;
     }
     x = clamp(x + Math.cos(heading) * step, area.x0, area.x1); y = clamp(y + Math.sin(heading) * step, area.y0, area.y1);
-    return { x, y, scale: 1, angle: heading + Math.PI / 2 };
+    return { x, y, scale: 1 };
   };
 }
 
 export function describe({ shapes, found, copies }: SpecimenPlan, t: number): string {
   if (!shapes.length) return 'No shape stands out in this photo';
   const made = copies.filter(c => c.t <= t).length, area = shapes.reduce((s, p) => s + p.shape.area, 0);
-  return `${made} / ${copies.length} notes · copying ${(area * 100).toFixed(1)}% of the photo · `
-    + `${found} shapes found, click one to use it`;
-}
-
-/** A click on a recognized shape uses that one; clicking again goes through those under the pointer. */
-export function pick({ stage, study }: PlanInput<Recognized>, params: SpecimenParams, point: { x: number; y: number }) {
-  const { shapes, width, height } = study, P = stage.photo;
-  const u = (point.x - P.x) / P.w, v = (point.y - P.y) / P.h;
-  if (u < 0 || v < 0 || u >= 1 || v >= 1 || !shapes.length) return null;
-  const pixel = Math.floor(v * height) * width + Math.floor(u * width);
-  const under = shapes.flatMap((s, i) => s.mask[pixel] ? [i + 1] : []);
-  if (!under.length) return null;
-  const current = under.indexOf((params.shape - 1) % shapes.length + 1);
-  return { shape: under[(current + 1) % under.length] };
+  return `${made} / ${copies.length} notes · copying ${(area * 100).toFixed(1)}% of the photo · ${found} shapes found`;
 }

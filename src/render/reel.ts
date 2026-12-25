@@ -2,7 +2,7 @@ import type { Clip } from '../core/clip.ts';
 import type { Note } from '../core/midi.ts';
 import type { Values } from '../core/params.ts';
 import { buildStage, REEL, type Frame, type Stage } from '../core/stage.ts';
-import type { AnyLook, PlanInput, Renderer } from '../looks/look.ts';
+import type { AnyLook, Renderer } from '../looks/look.ts';
 import { gpuDevice } from './gpu.ts';
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -20,7 +20,6 @@ export class Reel {
   #photo: ImageBitmap | null = null;
   #renderer: Renderer<any, any> | null = null;
   #study: unknown;
-  #input: PlanInput | null = null;
   #plan: unknown;
   #settings: ReelSettings | null = null;
   #lastT = -Infinity;
@@ -51,8 +50,7 @@ export class Reel {
   update(notes: Note[], clip: Clip, settings: ReelSettings) {
     if (!this.#look || !this.#photo) return;
     this.stage = buildStage(this.#photo, settings.frame);
-    this.#input = { notes, clip, stage: this.stage, study: this.#study };
-    this.#plan = this.#look.plan(this.#input, settings.look);
+    this.#plan = this.#look.plan({ notes, clip, stage: this.stage, study: this.#study }, settings.look);
     this.restart(settings);
   }
 
@@ -79,11 +77,6 @@ export class Reel {
     this.#loads++; // drops a load still under way
     this.#renderer?.dispose();
     this.#renderer = null; this.stage = null;
-  }
-
-  /** The settings of the look to change after a click at a point of the reel; null for none. */
-  pick(point: { x: number; y: number }): Partial<Values<any>> | null {
-    return this.stage ? this.#look!.pick?.(this.#input!, this.#settings!.look, point) ?? null : null;
   }
 
   describe(t: number): string {

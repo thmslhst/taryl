@@ -1,5 +1,5 @@
 import { clamp } from '../../core/math.ts';
-import { boxBlur, components, largestSolid, signedDistance, traceOutline } from './raster.ts';
+import { boxBlur, components, largestSolid, signedDistance } from './raster.ts';
 
 // Finds the things that stand out in a close-up: a stone, a patch of moss, a hole.
 //  1. The photo is cut into about 1,900 small patches of even color (SLIC superpixels).
@@ -9,16 +9,12 @@ import { boxBlur, components, largestSolid, signedDistance, traceOutline } from 
 //     is inside, how compact. The best ones that don't repeat each other are kept.
 //  4. Their edges are redrawn at a finer scale, from the colors inside and just outside.
 
-/** Points in a shape's outline. */
-export const OUTLINE_POINTS = 256;
 /** At most this many shapes are found. */
 export const MAX_SHAPES = 24;
 
 export interface Shape {
   /** 1 inside, 0 outside, for every pixel of the recognized image */
   mask: Uint8Array;
-  /** x, y, x, y… from 0 to 1 across the photo */
-  outline: Float32Array;
   /** bounding box, from 0 to 1 across the photo */
   box: { x0: number; y0: number; x1: number; y1: number };
   /** part of the photo it covers, from 0 to 1 */
@@ -333,8 +329,7 @@ function refine(own: Set<number>, label: Int32Array, lab: Float32Array[], W: num
   }
   const area = count / (W * H);
   if (area < SMALLEST / 2) return null;
-  const outline = traceOutline(solid, cw, ch, OUTLINE_POINTS, 3).map((v, i) => i % 2 ? (v + cy) / H : (v + cx) / W);
-  return { mask, outline, area, box: { x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H } };
+  return { mask, area, box: { x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H } };
 }
 
 /** Smooths a map while keeping its edges on those of the image (guided filter). */

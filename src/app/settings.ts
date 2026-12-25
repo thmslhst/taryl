@@ -18,7 +18,7 @@ const read = (key: string) => { try { return JSON.parse(localStorage.getItem(key
 
 // v1 kept everything in one flat list, named after the page's controls
 const fromV1 = (o: Record<string, unknown>) => ({
-  frame: { margin: o.margin, background: o.grey },
+  frame: { background: o.grey },
   timing: { start: o.clipIn, length: o.clipLen },
 });
 

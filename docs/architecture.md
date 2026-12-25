@@ -37,7 +37,7 @@ drawing happened later from that list. That split is now the rule.
 src/
   core/      score (MIDI → notes), clip range, seeded random, stage geometry   no page, no canvas
   looks/
-    specimen/  params.ts · plan.ts · webgpu.ts · specimen.wgsl · marks.ts (outlines)
+    specimen/  params.ts · plan.ts · webgpu.ts · specimen.wgsl
                recognize.ts, raster.ts (find the shapes) · study.ts, worker.ts (run that)
     webgpu.ts  helpers for any WebGPU look
     index.ts   the list of looks
@@ -64,7 +64,6 @@ interface Look<Params, Plan, Study> {
   params: ParamSpecs<Params>;                      // the panel is generated from this
   study?(photo: ImageBitmap): Promise<Study>;      // what the plan needs to know about the photo
   plan(input: PlanInput, params: Params): Plan;    // same input + seed = same plan
-  pick?(input: PlanInput, params: Params, point): Partial<Params> | null;   // a click on the picture
   describe?(plan: Plan, t: number): string;        // the line under the preview
   createRenderer(env: RenderEnv): Promise<Renderer<Params, Plan>>;
 }
@@ -95,7 +94,6 @@ Choices behind it:
   result doesn't depend on the preview's frame rate.
 - **Renderers get the original photo, not the scaled one.** The reel is 1080 px wide while your imported
   photos are 4032 × 3024, so a look can zoom in with real detail.
-- **Gizmos belong to the look**, because they draw its plan.
 
 ### Settings
 
@@ -104,7 +102,7 @@ declared once and gives the control, label, default and saved value (timing has 
 set by dragging the clip window of the timeline):
 
 ```ts
-warp: range('Warp amount', { min: 0, max: 1, step: 0.05, default: 0.5, live: true })
+travel: range('Travel time', { min: 0.1, max: 3, step: 0.1, default: 1.1, live: true })
 ```
 
 `live: true` means a change only redraws; other changes rebuild the plan. The frame and timing in
@@ -145,11 +143,10 @@ differs from its surroundings in color, light or texture, not what a thing *is*:
 or a strip of bark on bark, can be missed. A segmentation model (e.g. SAM) could replace it behind `study`
 without touching the rest.
 
-The copies are sheets of 32 × 32 cells bent in the vertex shader. Their outline comes from a distance map in the
-fragment shader, so it follows the warp.
+Each copy is a rectangle, cut to the shape with a distance map in the fragment shader. The photo is only a source:
+the picture never shows it, but the shape's place in it is where the copies come from.
 
-Everything is a function of `t`, so seeking gives the same pixels as playing. On the six photos in `imported/`,
-a frame takes about 4 ms with the default settings and 13 ms with the heaviest ones.
+Everything is a function of `t`, so seeking gives the same pixels as playing.
 
 ### Tools
 

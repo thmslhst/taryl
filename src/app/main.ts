@@ -2,7 +2,7 @@ import { clipOf } from '../core/clip.ts';
 import { clamp } from '../core/math.ts';
 import { parseMidi, type Note } from '../core/midi.ts';
 import type { ParamSpec } from '../core/params.ts';
-import { frameParams, REEL } from '../core/stage.ts';
+import { frameParams } from '../core/stage.ts';
 import { exportMp4 } from '../export/mp4.ts';
 import { looks } from '../looks/index.ts';
 import type { AnyLook } from '../looks/look.ts';
@@ -70,7 +70,6 @@ function refresh() {
   if (!photo || !midi.length || !player.duration) return;
   if (!playing) t = clamp(t, clip().start, clip().end);
   reel.update(midi, clip(), reelSettings());
-  showFrameInfo();
 }
 let refreshQueued = false;
 function refreshSoon() {
@@ -107,11 +106,6 @@ function showTime() {
   $('time').textContent = `${fmtTime(t - start)} / ${fmtTime(end - start)}`;
   if (!seeking) { seekBar.max = String(end - start); seekBar.value = String(t - start); }
 }
-function showFrameInfo() {
-  const { photo: P } = reel.stage!, { width, height } = photo!;
-  $('frameInfo').textContent = `Photo ${P.w}×${P.h}px` + (P.w < width ? ` (scaled from ${width}×${height})` : '')
-    + ` · border ${P.x}px sides, ${P.y}px top/bottom.`;
-}
 
 // ---------- settings panel ----------
 function showControls() {
@@ -127,16 +121,7 @@ function showLookControls() {
   const look = lookOf(settings);
   lookPicker.value = look.id;
   buildControls($('lookParams'), look.id, look.params, settings.looks[look.id], onSetting);
-  view.style.cursor = look.pick ? 'crosshair' : '';
 }
-view.onclick = e => {
-  const box = view.getBoundingClientRect();
-  const change = reel.pick({ x: (e.clientX - box.x) / box.width * REEL.width, y: (e.clientY - box.y) / box.height * REEL.height });
-  if (!change) return;
-  Object.assign(settings.looks[settings.look], change);
-  showLookControls();
-  refresh();
-};
 showControls();
 $('resetSettings').onclick = () => { resetSettings(); location.reload(); };
 

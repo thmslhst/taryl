@@ -2,10 +2,11 @@
 
 Taryl turns a photo, an audio track and a MIDI file into a vertical video reel (1080 × 1920).
 It is made for close-ups of natural things: Taryl finds a shape that stands out in the photo, such as a
-stone or a patch of moss, and outlines it. Each MIDI note then sends out a warped copy of that shape.
+stone or a patch of moss. Each MIDI note then sends out a copy of that shape, on a plain background: the photo
+itself isn't shown.
 The result is exported frame by frame as an MP4.
 
-![Taryl: settings on the left, the reel preview with copies of a dandelion growing out of the photo, and the audio waveform with the clip window below](docs/screenshot.jpg)
+![Taryl: settings on the left, the reel preview with copies of a dandelion on a plain background, and the audio waveform with the clip window below](docs/screenshot.jpg)
 
 It runs locally on a Mac: a small Python helper serves the page and keeps your files in an
 `imported/` folder, and the page opens in its own Chrome window.
@@ -34,18 +35,14 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 
 1. **Sources**: pick an image, an audio file and a MIDI file. Drop files anywhere on the page, or
    use *Browse imported files → Import from computer…*, to copy them into `imported/`.
-2. **Frame**: margin and background color around the photo.
+2. **Background**: the color behind the copies.
 3. **Clip**: drag the window on the waveform to choose which part of the song the reel plays, and its edges
    to change the length.
 4. **Look**: how the music changes the picture.
-   - **Shape**: Taryl starts with the clearest shape it found (a stone, a patch of moss, a hole). Click another
-     in the preview to use it, or go through them with *Shape*; click again where several overlap. With more
-     *Shapes used*, low notes copy the largest.
+   - **Shape**: Taryl starts with the clearest shape it found (a stone, a patch of moss, a hole). Go
+     through the others with *Shape*. With more *Shapes used*, low notes copy the largest.
    - **Copies**: they grow along a vine steered by the melody, go around the shape, or fill a spiral, a grid or
-     a random scatter. They stretch on their way and keep warping: flow, twist, melt or bloom.
-   - **Original image**: show the whole photo behind the copies, only the shape, or none of it. What is masked
-     takes the background color from *Frame*.
-   - **Lines**: outline and warp mesh can each be faded out.
+     a random scatter. At the end of their *Lifetime* they crumble away.
    - Change the seed for a different random layout.
 
    This needs WebGPU, which Chrome has.
