@@ -20,6 +20,7 @@ export function buildControls<S extends ParamSpecs>(
     const set = (raw: unknown) => {
       store[key] = parseValue(spec, raw);
       if (spec.kind === 'range') sync(); // not for number fields: it would fight with typing
+      showRows();
       onChange();
     };
     input.addEventListener('input', () => set(input.value));
@@ -30,6 +31,11 @@ export function buildControls<S extends ParamSpecs>(
     if (spec.kind === 'range') return el('div', { className: 'row' }, label, input, readout);
     return el('div', { className: 'row two' }, label, input);
   });
+  /** Hides the settings that don't matter with the current values. */
+  function showRows() {
+    Object.values(specs).forEach((spec, i) => { rows[i].hidden = !(spec.only?.(store) ?? true); });
+  }
+  showRows();
 
   box.replaceChildren(...rows);
 }

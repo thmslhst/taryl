@@ -2,7 +2,7 @@ import { clamp, seededRandom } from '../../core/math.ts';
 import { pitchesOf } from '../../core/midi.ts';
 import type { Rect, Stage } from '../../core/stage.ts';
 import type { PlanInput } from '../look.ts';
-import type { SpecimenParams } from './params.ts';
+import { staysToEnd, type SpecimenParams } from './params.ts';
 import type { Recognized, Shape } from './recognize.ts';
 
 /** Where a copy is, and how big compared with the shape in the photo. */
@@ -41,7 +41,6 @@ export interface SpecimenPlan {
   width: number; height: number;
 }
 
-const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the angle between two seeds of a sunflower
 const SEED = 7; // for everything random, so the same music always gives the same picture
 
 export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, params: SpecimenParams): SpecimenPlan {
@@ -53,22 +52,23 @@ export function plan({ notes, clip, stage, study }: PlanInput<Recognized>, param
   const played = notes.filter(n => n.t >= clip.start && n.t <= clip.end);
   const rng = seededRandom(SEED), pitches = pitchesOf(played);
   const size = stage.width * params.size / 100; // of a copy of average strength
-  const next = createLayout(params, areaOf(stage, size * 0.35), shapes[0], size, rng);
+  const next = (params.layout === 'rings' ? rings : around)(params, areaOf(stage, size * 0.35), shapes[0], size);
 
   // low notes copy the largest shape
   const bySize = shapes.map((_, i) => i).sort((a, b) => shapes[b].radius - shapes[a].radius);
-  result.copies = played.map((n, i) => {
+  result.copies = played.map(n => {
     const rank = pitches.indexOf(n.pitch), high = pitches.length > 1 ? rank / (pitches.length - 1) : 0.5;
     const shape = bySize[Math.min(shapes.length - 1, Math.floor(high * shapes.length))], source = shapes[shape];
-    const vel = n.vel / 127, strength = 1 + params.velSize * (vel - 0.5) * 1.6;
-    const spot = next(i, n.pitch, high);
+    const vel = n.vel / 127, strength = params.layout === 'rings' ? 1 : 1 + params.velSize * (vel - 0.5) * 1.6;
+    const end = staysToEnd(params) ? clip.end + 60 : n.t + params.life;
+    const spot = next({ t: n.t, end, pitch: n.pitch, high });
     const pose: Pose = { x: spot.x, y: spot.y, scale: size * strength * spot.scale / (2 * source.radius) };
-    return { t: n.t, end: n.t + params.life, pose, vel, shape, phase: rng() * 2 * Math.PI };
+    return { t: n.t, end, pose, vel, shape, phase: rng() * 2 * Math.PI };
   });
   return result;
 }
 
-/** The chosen shape, then the best ones that don't cover each other. */
+/** The main shape, then the best ones that don't cover each other. */
 function choose(found: Shape[], params: SpecimenParams): Shape[] {
   if (!found.length) return [];
   const used = [found[(params.shape - 1) % found.length]];
@@ -96,74 +96,61 @@ function place(shape: Shape, photo: Rect): Placed {
 const areaOf = ({ width, height }: Stage, inset: number) => ({ x0: inset, y0: inset, x1: width - inset, y1: height - inset });
 type Area = ReturnType<typeof areaOf>;
 
+/** `high` goes from 0 for the lowest pitch to 1 for the highest. */
+interface Hit { t: number; end: number; pitch: number; high: number }
 /** Where the copies go, one after the other. */
-type Layout = (i: number, pitch: number, high: number) => Pose;
+type Layout = (hit: Hit) => Pose;
 
-function createLayout({ layout, spread }: SpecimenParams, area: Area, source: Placed, size: number, rng: () => number): Layout {
-  const w = area.x1 - area.x0, h = area.y1 - area.y0;
-  // centers of the round layouts: the shape, but not too close to an edge of the reel
-  const cx = clamp(source.x, area.x0 + w * 0.3, area.x1 - w * 0.3), cy = clamp(source.y, area.y0 + h * 0.3, area.y1 - h * 0.3);
+/** The center of the layouts: the shape, but not too close to an edge of the reel. */
+function centerOf({ x0, y0, x1, y1 }: Area, source: Placed) {
+  const w = x1 - x0, h = y1 - y0;
+  return { cx: clamp(source.x, x0 + w * 0.3, x1 - w * 0.3), cy: clamp(source.y, y0 + h * 0.3, y1 - h * 0.3) };
+}
+/** Every pitch has its own direction: clockwise from the top, low to high. */
+const directionOf = (high: number) => 2 * Math.PI * high * 0.97 - Math.PI / 2;
+
+/** Each copy goes in the direction of its pitch; played again, it goes further out. */
+function around({ spread }: SpecimenParams, area: Area, source: Placed): Layout {
+  const { cx, cy } = centerOf(area, source);
   const toward = (angle: number, part: number) => { // `part` of the way from the center to the edge
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const reach = Math.min((dx > 0 ? area.x1 - cx : cx - area.x0) / Math.max(1e-6, Math.abs(dx)),
       (dy > 0 ? area.y1 - cy : cy - area.y0) / Math.max(1e-6, Math.abs(dy)));
     return { x: cx + dx * reach * part, y: cy + dy * reach * part };
   };
+  const hits = new Map<number, number>();
+  return ({ pitch, high }) => {
+    const ring = hits.get(pitch) ?? 0, angle = directionOf(high) + ring * 0.09;
+    hits.set(pitch, ring + 1);
+    return { ...toward(angle, Math.min(1, (0.55 + 0.22 * (ring % 3)) * spread)), scale: 0.8 + 0.2 * (ring % 3) };
+  };
+}
 
-  if (layout === 'orbit') { // every pitch has its own direction; played again, it goes further out
-    const hits = new Map<number, number>();
-    return (_, pitch, high) => {
-      const ring = hits.get(pitch) ?? 0, angle = 2 * Math.PI * high * 0.97 - Math.PI / 2 + ring * 0.09;
-      hits.set(pitch, ring + 1);
-      return { ...toward(angle, Math.min(1, (0.55 + 0.22 * (ring % 3)) * spread)), scale: 0.8 + 0.2 * (ring % 3) };
-    };
-  }
-  if (layout === 'spiral') {
-    const turnLength = 55;
-    return i => {
-      const part = Math.sqrt(0.15 + 0.85 * (i % turnLength) / turnLength); // the middle stays free for the shape
-      const angle = i * GOLDEN + SEED;
-      return { ...toward(angle, Math.min(1, part * spread)), scale: 0.45 + 0.75 * part };
-    };
-  }
-  if (layout === 'grid') { // honeycomb, filled in random order
-    const step = Math.max(40, size * 0.95 * spread), cols = Math.max(1, Math.floor(w / step) + 1), rows = Math.max(1, Math.floor(h / (step * 0.87)) + 1);
-    const cells = Array.from({ length: cols * rows }, (_, i) => {
-      const c = i % cols, r = Math.floor(i / cols), shift = r % 2 && cols > 1 ? 0.5 : 0;
-      return { x: (area.x0 + area.x1) / 2 + (c + shift - (cols - 1) / 2 - 0.25) * step, y: (area.y0 + area.y1) / 2 + (r - (rows - 1) / 2) * step * 0.87, order: rng() };
-    }).sort((a, b) => a.order - b.order);
-    return i => ({ ...cells[i % cells.length], scale: 1 });
-  }
-  if (layout === 'scatter') { // higher notes land higher, each as far as it can from the latest ones
-    const recent: { x: number; y: number }[] = [];
-    const reach = clamp(spread, 0.3, 1);
-    return (_, __, high) => {
-      let best = { x: cx, y: cy }, most = -1;
-      for (let k = 0; k < 14; k++) {
-        const x = cx + (area.x0 + rng() * w - cx) * reach, y = cy + (area.y0 + clamp(1 - high + (rng() - 0.5) * 0.5, 0, 1) * h - cy) * reach;
-        const room = Math.min(1e9, ...recent.map(p => Math.hypot(p.x - x, p.y - y)));
-        if (room > most) { most = room; best = { x, y }; }
-      }
-      recent.push(best);
-      if (recent.length > 12) recent.shift();
-      return { ...best, scale: 0.75 + 0.5 * rng() };
-    };
-  }
-  // vine: each step turns with the melody, left when it goes up and right when it goes down
-  let x = source.x, y = source.y, heading = -Math.PI / 2, before: number | null = null;
-  return (_, pitch) => {
-    const interval = before === null ? 0 : clamp(pitch - before, -12, 12);
-    before = pitch;
-    heading += -interval / 12 * 1.3 + (rng() - 0.5) * 0.7;
-    const step = size * 0.62 * spread;
-    for (let k = 0; k < 24; k++) { // at the edge of the reel, bend back toward the middle
-      const nx = x + Math.cos(heading) * step, ny = y + Math.sin(heading) * step;
-      if (nx >= area.x0 && nx <= area.x1 && ny >= area.y0 && ny <= area.y1) break;
-      const inward = Math.atan2((area.y0 + area.y1) / 2 - y, (area.x0 + area.x1) / 2 - x);
-      heading += Math.sign(Math.sin(inward - heading) || 1) * 0.3;
+/**
+ * Evenly spaced places on circles around the shape. A copy takes the free one closest to the center and to the
+ * direction of its pitch, so the rings fill from the inside out. Once all are taken, the oldest copy is covered.
+ */
+function rings({ spread }: SpecimenParams, area: Area, source: Placed, size: number): Layout {
+  const { cx, cy } = centerOf(area, source), step = Math.max(24, size * 0.9 * spread);
+  const places: { x: number; y: number; ring: number; angle: number; taken: number; until: number }[] = [];
+  const farthest = Math.hypot(Math.max(cx - area.x0, area.x1 - cx), Math.max(cy - area.y0, area.y1 - cy));
+  for (let ring = 1; ring === 1 || ring * step <= farthest; ring++) {
+    const count = 6 * ring; // as far apart along the ring as the rings are from each other
+    for (let k = 0; k < count; k++) {
+      const angle = 2 * Math.PI * (k + (ring % 2) / 2) / count - Math.PI / 2;
+      const x = cx + Math.cos(angle) * ring * step, y = cy + Math.sin(angle) * ring * step;
+      if (x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1) places.push({ x, y, ring, angle, taken: -Infinity, until: -Infinity });
     }
-    x = clamp(x + Math.cos(heading) * step, area.x0, area.x1); y = clamp(y + Math.sin(heading) * step, area.y0, area.y1);
-    return { x, y, scale: 1 };
+  }
+  if (!places.length) places.push({ x: cx, y: cy, ring: 0, angle: 0, taken: -Infinity, until: -Infinity }); // copies too big for a ring
+
+  return ({ t, end, high }) => {
+    const direction = directionOf(high);
+    const cost = (p: typeof places[number]) => p.ring + 1.5 * Math.abs(Math.atan2(Math.sin(p.angle - direction), Math.cos(p.angle - direction)));
+    const free = places.filter(p => p.until <= t);
+    const place = free.length ? free.reduce((a, b) => cost(b) < cost(a) ? b : a) : places.reduce((a, b) => b.taken < a.taken ? b : a);
+    place.taken = t; place.until = end;
+    return { x: place.x, y: place.y, scale: 1 };
   };
 }
 

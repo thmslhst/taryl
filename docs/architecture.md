@@ -98,8 +98,8 @@ Choices behind it:
 ### Settings
 
 Shared settings (frame, timing) are saved once; each look keeps its own. A param is
-declared once and gives the control, label, default and saved value (timing has no controls in the panel: it is
-set by dragging the clip window of the timeline):
+declared once and gives the control, label, default and saved value; `only` hides it when it has no effect
+(timing has no controls in the panel: it is set by dragging the clip window of the timeline):
 
 ```ts
 life: range('Lifetime', { min: 0.5, max: 20, step: 0.5, default: 6 })

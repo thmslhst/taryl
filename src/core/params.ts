@@ -1,6 +1,10 @@
 // A setting is declared once, and that gives its control in the panel, its label, its
 // default and its saved value.
-interface Common { label: string }
+interface Common {
+  label: string;
+  /** whether the setting matters with these values; the panel leaves it out when it doesn't */
+  only?: (values: Record<string, unknown>) => boolean;
+}
 
 export interface RangeSpec extends Common {
   kind: 'range'; min: number; max: number; step: number; default: number;

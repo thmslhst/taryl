@@ -6,7 +6,7 @@ stone or a patch of moss. Each MIDI note then adds a copy of that shape, on a pl
 itself isn't shown.
 The result is exported frame by frame as an MP4.
 
-![Taryl: settings on the left, the reel preview with copies of a dandelion on a plain background, and the audio waveform with the clip window below](docs/screenshot.jpg)
+![Taryl: settings on the left, the reel preview with rings of dandelion copies on a plain background, and the audio waveform with the clip window below](docs/screenshot.jpg)
 
 It runs locally on a Mac: a small Python helper serves the page and keeps your files in an
 `imported/` folder, and the page opens in its own Chrome window.
@@ -39,10 +39,12 @@ elsewhere, it falls back to the `imported/` folder of the project it was built f
 3. **Clip**: drag the window on the waveform to choose which part of the song the reel plays, and its edges
    to change the length.
 4. **Look**: how the music changes the picture.
-   - **Shape**: Taryl starts with the clearest shape it found (a stone, a patch of moss, a hole). Go
-     through the others with *Shape*. With more *Shapes used*, low notes copy the largest.
-   - **Copies**: they grow along a vine steered by the melody, go around the shape, or fill a spiral, a grid or
-     a random scatter. At the end of their *Lifetime* they crumble away.
+   - **Shapes**: Taryl starts with the clearest shape it found (a stone, a patch of moss, a hole). Go
+     through the others with *Main shape*. *Shapes used* adds the next clearest ones that don't overlap, up to
+     24; low notes then copy the largest.
+   - **Copies**: pitch sets the direction they go in. *Around the shape*, a pitch played again goes further out.
+     *In rings*, copies of the same size take evenly spaced places on circles, from the inside
+     out. At the end of their *Lifetime* they crumble away; at the far right of the slider, they stay.
 
    This needs WebGPU, which Chrome has.
 5. Press **Play** to preview, then **Export reel** to make and download the video (30 frames per second,
